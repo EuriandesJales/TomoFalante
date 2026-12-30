@@ -113,3 +113,8 @@ def test_subtitulo_curto_nao_gruda_no_paragrafo():
 
 def test_asterisco_de_lista_nao_e_falado():
     assert para_ouvir("* -c comentário") == "-c comentário"
+
+
+def test_saida_de_comando_com_numero_nao_e_nota():
+    p = Pagina(1, 595, 842, [linha("root@kali# airmon-ng check", 700, tam=8), linha("PID Name", 710, tam=8), linha("883 wpa_supplicant", 720, tam=8)])
+    assert separar_notas(p, 10) == []

@@ -87,11 +87,16 @@ def separar_notas(pagina: Pagina, corpo: float) -> list[Linha]:
     inicio = len(pagina.linhas)
     while inicio and _pode_ser_nota(pagina.linhas[inicio - 1], pagina, corpo):
         inicio -= 1
-    while inicio < len(pagina.linhas) and not NOTA.match(pagina.linhas[inicio].texto):
+    while inicio < len(pagina.linhas) and not (NOTA.match(pagina.linhas[inicio].texto) and _afastada(pagina.linhas, inicio)):
         inicio += 1
     notas = pagina.linhas[inicio:]
     del pagina.linhas[inicio:]
     return notas
+
+
+def _afastada(linhas: list[Linha], n: int) -> bool:
+    """Há um respiro entre o texto e a primeira nota; na saída de um comando, não há."""
+    return n == 0 or linhas[n - 1].tamanho > linhas[n].tamanho or linhas[n].caixa.y0 - linhas[n - 1].caixa.y1 > 0.8 * linhas[n].tamanho
 
 
 def _pode_ser_nota(linha: Linha, pagina: Pagina, corpo: float) -> bool:
