@@ -1,0 +1,17 @@
+[testes]
+rapidos = "uv run pytest"
+
+[[ajuda]]
+assunto = "Voz e avisos"
+tipo = "olhar"
+como = "Gere um capítulo de um livro seu e ouça o começo, o meio e o fim: não pode haver cabeçalho, número de página nem código lido em voz alta"
+
+[[ajuda]]
+assunto = "Botão de avançar"
+tipo = "olhar"
+como = "Abra a playlist .m3u8 no player e avance: deve tocar o capítulo seguinte"
+
+[[ajuda]]
+assunto = "Recorte das figuras"
+tipo = "olhar"
+como = "Rode tomofalante --descrever com um livro que tenha figuras e veja se cada imagem mostra a figura inteira"

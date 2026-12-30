@@ -27,6 +27,12 @@ No LPI, só 6 das 9 lacunas com legenda têm o lugar certo da figura. Nas outras
 - **Recusa:** dez páginas do LPI borradas em quatro intensidades. O borrão mais forte é recusado.
 - **Ouvir:** o Euriandes ouviu um trecho de cada livro e aprovou a voz e os avisos.
 
+- **Trocar a pasta:** num terminal de verdade, `[p]` levou um livro de um disco para outro, e a execução seguinte, sem `--saida`, achou a pasta certa.
+- **Instalar do zero:** a ferramenta, o Piper 1.9.3 e a voz, com os comandos do README, em pastas temporárias. A voz baixada é idêntica à do KitMagoLinux.
+- **Testes automáticos:** 225, em cerca de 11 segundos.
+
+Tudo foi feito no openSUSE Tumbleweed. Nenhum outro sistema foi testado.
+
 ## Defeitos achados e corrigidos aqui
 
 - Livro escaneado ganhava 51 capítulos falsos: havendo três ou mais títulos "Capítulo N", só eles contam.
@@ -50,7 +56,6 @@ Depois das correções, os roteiros dos quatro livros foram gerados de novo e co
 
 - `[FALTA ...]` escrito com erro de digitação não é falado nem conta como lacuna aberta.
 - Sumário com partes e capítulos chamados só de "1. Redes" vira um capítulo por parte. Dá para corrigir na lista.
-
 - Em página escaneada, código sem `$` ou `#` na frente é lido como texto.
 - Em página borrada, mas ainda legível, o Tesseract pode pular palavras sem avisar: perto de um quinto na pior página medida. O aviso só aparece quando ele pula quase a página toda.
 - Matriz pequena no meio da frase é lida como letras soltas.

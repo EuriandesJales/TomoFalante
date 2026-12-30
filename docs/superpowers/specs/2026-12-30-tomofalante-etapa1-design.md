@@ -1,6 +1,6 @@
 # TomoFalante, etapa 1: do PDF ao áudio
 
-Data: 2026-12-30. Situação: documento aprovado em 2026-12-30. Construção não iniciada.
+Data: 2026-12-30. Situação: aprovado e construído em 2026-12-30. Os resultados estão em `docs/conferencia-etapa1.md`.
 Plano: `docs/superpowers/plans/2026-12-30-tomofalante-etapa1.md`.
 
 Itens marcados com **(proposta)** foram escolhidos por quem escreveu o documento e apresentados ao Euriandes, que não pediu mudança. Continuam fáceis de trocar.
@@ -103,7 +103,9 @@ $ tomofalante "Pentest em redes sem fio.pdf"
    ...
   24  apêndice E      pág. 340
 
-[Enter] gerar   [e] editar a lista   [q] sair
+Pasta: /home/voce/Músicas/TomoFalante/Pentest em redes sem fio
+
+[Enter] gerar   [e] editar a lista   [p] trocar a pasta   [q] sair
 ```
 
 A pasta criada é **(proposta)**:
@@ -119,6 +121,8 @@ A pasta criada é **(proposta)**:
     01 - capítulo 1.txt             o que será falado
     lacunas.json                    o que foi pulado e onde está
 ```
+
+A pessoa escolhe a pasta com `[p]` na tela ou com `--saida` (pedido do Euriandes, depois da primeira entrega). A ordem é: `--saida`, a pasta em que o livro já está, a última escolha, `~/Músicas/TomoFalante`. Trocar com `[p]` leva o que o livro já tem; se o destino já tiver uma pasta com esse nome, nada muda. Usar `--saida` num livro que já existe em outro lugar começa um novo ali e não mexe no antigo. A lembrança fica em `~/.config/tomofalante/pastas.json`, sem o nome dos livros.
 
 Rodar o mesmo comando de novo só gera o que falta ou mudou. Quem corrige um roteiro à mão e roda de novo refaz apenas o áudio daquele capítulo. A ferramenta nunca sobrescreve um roteiro editado: se a lista de capítulos mudar e isso exigir reescrevê-lo, ela pergunta antes e guarda uma cópia **(proposta)**. Edição de capítulo que não mudou continua valendo, mesmo que o número dele mude.
 
@@ -284,7 +288,7 @@ Em cada um: os capítulos batem com o livro, um trecho ouvido do começo, do mei
 
 ## Dependências
 
-Esta lista também vai para o `README.md` do projeto. Ao começar, a ferramenta confere todas e, se faltar alguma, diz qual é e como instalar.
+O `README.md` traz esta lista e como instalar cada item, com ou sem o KitMagoLinux. Ao começar, a ferramenta confere todas e, se faltar alguma, diz qual é e como instalar.
 
 | Programa | Para quê | Neste computador | De onde vem |
 |---|---|---|---|

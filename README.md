@@ -1,30 +1,79 @@
+<img src="docs/imagens/banner.webp" alt="TomoFalante" width="100%">
+
+![Python](https://img.shields.io/badge/Python_3.13-211A3D?style=flat-square&logo=python&logoColor=FFD43B)
+![Linux](https://img.shields.io/badge/Linux-211A3D?style=flat-square&logo=linux&logoColor=FCC624)
+[![Licença MIT](https://img.shields.io/badge/Licença-MIT-A78BFA?style=flat-square&labelColor=211A3D)](LICENSE)
+
 # TomoFalante
 
-Transforma um livro em PDF que você comprou em um audiobook, no seu computador e sem internet. Cada capítulo vira um
-MP3 numerado, e o botão de avançar do player passa para o próximo.
+Transforma um livro em PDF que você comprou em audiobook, no seu computador e sem internet.
 
-É para uso pessoal: muitos livros nunca ganham versão em áudio, e esta ferramenta deixa quem comprou ouvir o seu.
-Ela não abre livro com senha ou trava da loja (DRM) e não compartilha nada.
+Muitos livros nunca ganham versão em áudio. Com um comando, quem comprou o PDF pode ouvir o seu: cada
+capítulo vira um MP3 numerado, e o botão de avançar do player passa para o próximo.
+
+> **Situação:** versão 0.1.0, em validação. A primeira etapa está pronta e foi conferida com quatro livros
+> reais. Descrever figuras com IA fica para a segunda etapa, ainda não construída. O andamento está no
+> [CHECKLIST.md](CHECKLIST.md).
+
+[O que faz](#o-que-ele-faz-e-o-que-não-faz) · [Instalar](#instalar) · [Usar](#usar) ·
+[Figuras e equações](#figuras-equações-tabelas-e-código) · [Limites](#limites) ·
+[Onde foi testado](#onde-foi-testado) · [Testar](#testar) · [Licença](#licença)
+
+## O que ele faz e o que não faz
+
+| Faz | Não faz |
+| --- | --- |
+| Acha os capítulos e deixa você corrigir a lista | Não lê EPUB nem outros formatos |
+| Lê livro escaneado, com OCR em português | Não gera áudio se a leitura do escaneado sair ruim demais |
+| Tira cabeçalho, rodapé e número de página | Não abre livro com senha ou trava da loja (DRM) |
+| Avisa em voz alta onde há figura, equação, tabela ou código | Não descreve sozinho o que há nelas |
+| Continua de onde parou, sem refazer o que está pronto | Não envia o livro nem o áudio para lugar nenhum |
+
+É para uso pessoal, com livros que você comprou. A voz é em português do Brasil.
 
 ## Instalar
 
+Precisa de Linux, Git e [uv](https://docs.astral.sh/uv/), que cuida do Python e das bibliotecas.
+
+**1. A ferramenta**
+
 ```bash
+git clone https://github.com/EuriandesJales/TomoFalante.git
+cd TomoFalante
 uv tool install .
-tomofalante --dependencias   # diz o que falta e como instalar
 ```
 
-| Programa | Para quê | De onde vem |
-|---|---|---|
-| Python 3.13 | Rodar a ferramenta | openSUSE |
-| `uv` | Instalar a ferramenta e as bibliotecas dela | KitMagoLinux |
-| Piper (`piper-tts`) | Gerar a voz | KitMagoLinux, seção programacao |
-| Voz `pt_BR-faber-medium` | Voz em português | KitMagoLinux, seção programacao |
-| `ffmpeg`, com suporte a MP3 | Criar os MP3 | openSUSE |
-| Tesseract 5 | Ler livro escaneado | `sudo zypper install tesseract-ocr` |
-| Português do Tesseract | Reconhecer acentos e palavras | `sudo zypper install tesseract-ocr-traineddata-por` |
-| `pypdfium2` 5 | Ler o PDF | Vem com a ferramenta |
+**2. A voz.** Se você usou a seção `programacao` do [KitMagoLinux](https://github.com/EuriandesJales/KitMagoLinux),
+ela já está instalada. Se não, estes comandos baixam o [Piper](https://github.com/OHF-Voice/piper1-gpl) e a voz, de 60 MB:
 
-O Tesseract só é exigido quando o livro tem páginas escaneadas.
+```bash
+uv tool install --python 3.13 piper-tts==1.9.3
+mkdir -p ~/.local/share/piper
+uvx --from piper-tts==1.9.3 --python 3.13 python -m piper.download_voices --download-dir ~/.local/share/piper pt_BR-faber-medium
+```
+
+**3. Os programas do sistema**, no openSUSE:
+
+```bash
+sudo zypper install ffmpeg tesseract-ocr tesseract-ocr-traineddata-por
+```
+
+**4. Confira:**
+
+```bash
+tomofalante --dependencias
+```
+
+O que faltar aparece com a instrução para instalar. A ferramenta não instala nada sozinha. Depois disso, a
+internet não é mais usada.
+
+| Programa | Para quê |
+| --- | --- |
+| Python 3.13 | Rodar a ferramenta |
+| `piper-tts` e a voz `pt_BR-faber-medium` | Gerar a voz |
+| `ffmpeg`, com suporte a MP3 | Criar os arquivos de áudio |
+| Tesseract 5, com o português | Ler livro escaneado. Só é exigido quando o livro precisa |
+| `pypdfium2` 5 | Ler o PDF. Vem com a ferramenta |
 
 ## Usar
 
@@ -32,28 +81,95 @@ O Tesseract só é exigido quando o livro tem páginas escaneadas.
 tomofalante "meu livro.pdf"
 ```
 
-A ferramenta mostra os capítulos que achou e espera: `Enter` gera, `e` abre a lista para editar, `q` sai. O resultado fica
-em `~/Músicas/TomoFalante/<livro>/`: um MP3 por capítulo, a playlist e a pasta `roteiro/`, com o que será falado.
+Ele mostra os capítulos e espera a sua decisão:
 
-- **Parou no meio?** Rode o mesmo comando. Ele continua do capítulo que faltava.
-- **Algo soa errado?** Corrija o texto em `roteiro/` e rode de novo. Só aquele capítulo é refeito.
-- **Figura, equação, tabela ou código:** a voz avisa, e o lugar fica marcado no roteiro como `[FALTA ...]`. Para dizer o que
-  deve ser falado ali, use `--descrever`: ele mostra cada recorte e pergunta. Dá para sair e continuar outro dia.
+```
+6 páginas. 5 capítulos para gerar:
 
-| Opção | O que faz |
-|---|---|
-| `--descrever` | Mostra cada lacuna e pergunta a descrição |
-| `--so-roteiro` | Escreve os roteiros e para antes do áudio |
-| `--voz NOME` | Usa outra voz do Piper |
-| `--ritmo 0.8` | Fala mais rápido; acima de 1, mais devagar |
-| `--saida PASTA` | Cria a pasta do livro em outro lugar |
-| `--sim` | Aceita a lista de capítulos sem perguntar |
-| `--dependencias` | Confere os programas necessários |
+    1  Prefácio                                                      pág. 1
+    2  O primeiro comando                                            pág. 2
+    3  Arquivos e pastas                                             pág. 3
+    4  Permissões                                                    pág. 4
+    5  Redes                                                         pág. 5
+    -  Índice remissivo                                              pág. 6
 
-A voz e o ritmo ficam lembrados em cada livro. Mudar um deles refaz todos os capítulos.
+  Os marcados com - ficam de fora. Edite a lista para incluir.
 
-Um livro de 23 horas leva cerca de 2 horas para ficar pronto e ocupa uns 650 MB. Os limites conhecidos estão em
-[docs/conferencia-etapa1.md](docs/conferencia-etapa1.md).
+Pasta: /home/voce/Músicas/TomoFalante/Grimório do Terminal
+
+[Enter] gerar   [e] editar a lista   [p] trocar a pasta   [q] sair
+>
+```
+
+*Exemplo com um livro fictício.*
+
+No fim, a pasta do livro fica assim. Abra a playlist no seu player:
+
+```
+Grimório do Terminal/
+  01 - Prefácio.mp3
+  02 - O primeiro comando.mp3
+  ...
+  Grimório do Terminal.m3u8     playlist
+  roteiro/                      o que é falado, em texto
+```
+
+| Quero | Como |
+| --- | --- |
+| Continuar depois de parar | Rode o mesmo comando |
+| Corrigir algo que soa errado | Edite o texto em `roteiro/` e rode de novo. Só aquele capítulo é refeito |
+| Escolher onde criar a pasta | `p` na tela, ou `--saida PASTA` |
+| Ler os textos antes de gerar o áudio | `--so-roteiro` |
+| Falar mais rápido ou mais devagar | `--ritmo 0.8` é mais rápido; acima de 1, mais devagar |
+| Usar outra voz do Piper, já baixada em `~/.local/share/piper` | `--voz NOME` |
+| Aceitar a lista de capítulos sem perguntar | `--sim` |
+| Ver todas as opções | `tomofalante --help` |
+
+- **Pasta:** a escolha vale para os próximos livros, e cada livro continua onde está. Com `p`, o que já existe
+  do livro vai junto. Com `--saida`, um livro que já existe em outro lugar começa do zero no novo, e o antigo fica intacto.
+- **Voz e ritmo:** ficam lembrados em cada livro. Mudar um deles refaz todos os capítulos.
+- **Tempo e espaço:** um livro de 23 horas de áudio leva cerca de 2 horas para ficar pronto, num i5 de 2019, e
+  ocupa uns 650 MB.
+
+## Figuras, equações, tabelas e código
+
+A voz avisa que há algo ali, com uma frase curta ou a própria legenda. No roteiro, o lugar fica marcado:
+
+```
+[FALTA figura 5.23, página 100]
+```
+
+Para dizer o que deve ser falado, descreva você mesmo:
+
+```bash
+tomofalante --descrever "meu livro.pdf"
+```
+
+Ele mostra o recorte de cada uma e pergunta. As respostas são gravadas na hora: dá para sair com `q` e
+continuar outro dia. No fim, ele oferece refazer só os capítulos que mudaram. A imagem aparece dentro do
+terminal no kitty; nos outros, abre no visualizador do sistema.
+
+## Limites
+
+- Símbolos no meio da frase podem sair errados: "φ(n)" pode virar "f(n)".
+- Em livro escaneado, separar código, tabela e equação do texto é menos confiável, e comandos em itálico
+  podem sair trocados.
+- Em página borrada, mas ainda legível, o OCR pode pular palavras sem avisar.
+- PDF sem sumário depende dos títulos impressos. Confira a lista antes de gerar.
+
+A lista completa, com as medidas, está na [conferência](docs/conferencia-etapa1.md#limites-que-ficaram).
+
+## Onde foi testado
+
+| Sistema | Resultado |
+| --- | --- |
+| openSUSE Tumbleweed | Funciona. É onde a ferramenta foi feita e conferida |
+| Fedora, Arch, Debian, Ubuntu e derivados | Devem funcionar, mas não foram testados. Os nomes dos pacotes mudam |
+| Alpine | Incerto: o Piper pode não ter versão para ele |
+| Windows e macOS | Não foram feitos para isso nem testados |
+
+As instruções que a ferramenta mostra quando falta um programa usam o `zypper`, do openSUSE. Nos outros,
+instale os mesmos programas pelo gerenciador do seu sistema.
 
 ## Testar
 
@@ -61,19 +177,26 @@ Um livro de 23 horas leva cerca de 2 horas para ficar pronto e ocupa uns 650 MB.
 uv run pytest
 ```
 
-Leva poucos segundos. Os testes criam os próprios PDFs. Um deles usa o Tesseract de verdade e é pulado se ele não existir.
+Leva poucos segundos. Os testes criam os próprios PDFs, sem trecho de livro nenhum. Um deles usa o Tesseract
+de verdade e é pulado se ele não estiver instalado. Voz, imagem e player precisam de uma pessoa: o que foi
+conferido à mão está na [conferência](docs/conferencia-etapa1.md).
 
 ## Estrutura
 
-```
-src/tomofalante/   a ferramenta, um arquivo por parte
-tests/             testes e a fábrica de PDFs
-docs/              desenho, plano e conferência
-CHECKLIST.md       o que do plano já foi feito
-```
-
-O que decidimos e as metas estão em `docs/superpowers/specs/`; o passo a passo da construção, em `docs/superpowers/plans/`.
+| Caminho | O que tem |
+| --- | --- |
+| [`src/tomofalante/`](src/tomofalante/) | A ferramenta, um arquivo por parte |
+| [`tests/`](tests/) | Os testes e a fábrica de PDFs |
+| [`docs/como-funciona.md`](docs/como-funciona.md) | Guia do código: o caminho de uma página até virar voz |
+| [`docs/conferencia-etapa1.md`](docs/conferencia-etapa1.md) | As medidas, os defeitos corrigidos e os limites |
+| [`docs/superpowers/specs/`](docs/superpowers/specs/) | O desenho: o que foi decidido e por quê |
+| [`docs/superpowers/plans/`](docs/superpowers/plans/) | O plano de construção |
+| [`CHECKLIST.md`](CHECKLIST.md) | O que do plano já foi feito |
+| [`oraculo.toml`](oraculo.toml) | O que só uma pessoa consegue conferir |
 
 ## Licença
 
-[MIT](LICENSE). Vale para a ferramenta, não para os livros nem para os áudios feitos com ela.
+[MIT](LICENSE), de Euriandes Jales. Vale para a ferramenta, não para os livros nem para os áudios feitos com
+ela. O Piper e a voz são instalados à parte e têm licenças próprias.
+
+Feito com assistência de IA; a coautoria aparece nos commits.
