@@ -76,7 +76,7 @@ As demais propostas estão marcadas ao longo do texto.
 | PaddleOCR v6 pequeno, via ONNX | 5,3 s | 100% |
 | PaddleOCR v5, instalação oficial | 4,5 s | 99,7% e 100% |
 
-A escolha foi feita com os números do `tessdata_best`. O modelo do pacote do openSUSE é bem mais rápido e errou um pouco mais na mesma página (97,5% contra 98,3%). Os erros são principalmente em comandos em itálico: `ls -l` virou `& -/`. Com 4 processos, o `tessdata_best` pode ficar rápido o bastante para valer a troca; isso será medido na construção.
+A escolha foi feita com os números do `tessdata_best`. O modelo do pacote do openSUSE é bem mais rápido e errou um pouco mais na mesma página (97,5% contra 98,3%). Os erros são principalmente em comandos em itálico: `ls -l` virou `& -/`. Na construção, com a página ampliada e 4 processos em 16 páginas, os dois modelos empataram: 98,1% e 98,9% no instalado, 98,1% e 98,8% no `tessdata_best`, com 0,27 s contra 0,75 s por página. Fica o instalado.
 
 **Leitura do PDF**, medida em 40 páginas do livro de Criptografia:
 
@@ -306,5 +306,4 @@ O Tesseract só é exigido quando o livro tem páginas que precisam de OCR **(pr
 
 - Os critérios exatos para reconhecer cabeçalho, coluna, equação, tabela e código.
 - Os limites de "quase nenhum texto" e "não parece português".
-- Se o modelo `tessdata_best` compensa, depois de medido com 4 processos.
 - A organização interna do código e os nomes das opções.

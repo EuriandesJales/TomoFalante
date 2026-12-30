@@ -92,6 +92,15 @@ class Documento:
         finally:
             page.close()
 
+    def em_branco(self, numero: int) -> bool:
+        page = self._pdf[numero - 1]
+        try:
+            bitmap = page.render(scale=0.5, grayscale=True)
+            pontos = bytes(bitmap.buffer)
+            return sum(pontos.count(tom) for tom in range(200)) < 0.002 * len(pontos)
+        finally:
+            page.close()
+
     def sumario(self) -> tuple[ItemSumario, ...]:
         itens = []
         for marcador in self._pdf.get_toc():
