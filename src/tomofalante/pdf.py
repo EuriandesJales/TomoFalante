@@ -78,6 +78,10 @@ class Documento:
 
     def imagem(self, numero: int, dpi: int = 300, recorte: Caixa | None = None) -> bytes:
         """PNG da página inteira em cinza, ou de um recorte em cores."""
+        return self.foto(numero, dpi, recorte)[0]
+
+    def foto(self, numero: int, dpi: int, recorte: Caixa | None = None) -> tuple[bytes, "Amostra | None"]:
+        """O PNG e, da página inteira, uma versão pequena para medir a tinta."""
         page = self._pdf[numero - 1]
         try:
             largura, altura = page.get_size()
@@ -87,18 +91,9 @@ class Documento:
                 margens = (r.x0, altura - r.y1, largura - r.x1, r.y0)
             bitmap = page.render(scale=dpi / 72, crop=margens, grayscale=not recorte, rev_byteorder=True, prefer_bgrx=False)
             try:
-                return _png(bitmap)
+                return _png(bitmap), None if recorte else _amostra(bitmap, dpi)
             finally:
                 bitmap.close()
-        finally:
-            page.close()
-
-    def em_branco(self, numero: int) -> bool:
-        page = self._pdf[numero - 1]
-        try:
-            bitmap = page.render(scale=0.5, grayscale=True)
-            pontos = bytes(bitmap.buffer)
-            return sum(pontos.count(tom) for tom in range(200)) < 0.002 * len(pontos)
         finally:
             page.close()
 
@@ -239,6 +234,33 @@ def _arvore(itens: list[tuple[int, str, int | None]]) -> tuple[ItemSumario, ...]
         resultado.append(ItemSumario(titulo, pagina, _arvore(itens[i + 1:fim])))
         i = fim
     return tuple(resultado)
+
+
+@dataclass(frozen=True)
+class Amostra:
+    """Um ponto de cinza a cada poucos da página."""
+    pontos: bytes
+    largura: int
+    altura: int
+    escala: float  # pontos da amostra por ponto do PDF
+
+    def tinta(self, lidas: list[Caixa]) -> tuple[float, float]:
+        """Quanto da página é tinta, e que parte dela está fora das caixas. A cor do papel não conta."""
+        papel = max(range(256), key=self.pontos.count)
+        marcada = bytearray(self.pontos.translate(bytes(abs(tom - papel) > 40 for tom in range(256))))
+        toda = marcada.count(1)
+        for c in lidas:
+            x0, x1 = max(0, int(c.x0 * self.escala) - 1), min(self.largura, int(c.x1 * self.escala) + 2)
+            for y in range(max(0, int(c.y0 * self.escala) - 1), min(self.altura, int(c.y1 * self.escala) + 2)):
+                marcada[y * self.largura + x0:y * self.largura + x1] = bytes(max(0, x1 - x0))
+        return toda / max(1, len(marcada)), marcada.count(1) / max(1, toda)
+
+
+def _amostra(bitmap, dpi: int) -> Amostra:
+    salto = max(1, max(bitmap.width, bitmap.height) // 700)  # basta para medir, e é rápido
+    dados = memoryview(bitmap.buffer).cast("B")
+    fileiras = [bytes(dados[y * bitmap.stride:y * bitmap.stride + bitmap.width:salto]) for y in range(0, bitmap.height, salto)]
+    return Amostra(b"".join(fileiras), len(fileiras[0]), len(fileiras), dpi / 72 / salto)
 
 
 def _png(bitmap) -> bytes:

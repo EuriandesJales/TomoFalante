@@ -61,7 +61,7 @@ def test_pdf_com_senha(chamar, tmp_path, gerar_falso, capsys):
 
 def test_escaneamento_ruim_lista_as_paginas(chamar, tmp_path, gerar_falso, monkeypatch, capsys):
     monkeypatch.setattr(ocr, "_tesseract", lambda png: TSV_RUIM)
-    assert chamar(criar_pdf(tmp_path / "f.pdf", [[I(0, 0, 595, 842)]] * 4), "--sim") == 2
+    assert chamar(criar_pdf(tmp_path / "f.pdf", [[I(0, 0, 595, 842), I(60, 60, 400, 300, "black")]] * 4), "--sim") == 2
     assert "1 a 4" in capsys.readouterr().err and gerar_falso.chamadas == 0
 
 

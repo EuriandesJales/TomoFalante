@@ -67,9 +67,9 @@ def test_recusa_acima_de_dez_por_cento(ruins, para):
 
 def test_folha_em_branco_nao_conta_como_ruim(tmp_path, monkeypatch):
     monkeypatch.setattr(ocr, "_tesseract", lambda png: CABECALHO)
-    doc = Documento(criar_pdf(tmp_path / "a.pdf", [[I(0, 0, 595, 842, "white")], [I(0, 0, 595, 842, "black")]]))
-    ps = reconhecer(doc, [vazia(1), vazia(2)], tmp_path / "ocr", lambda *_: None)
-    assert ps[0].tipo is TipoPagina.VAZIA and ps[1].confianca == 0
+    doc = Documento(criar_pdf(tmp_path / "a.pdf", [[I(0, 0, 595, 842, "white")], [I(0, 0, 595, 842, "gray")], [I(60, 60, 400, 300, "black")]]))
+    ps = reconhecer(doc, [vazia(1), vazia(2), vazia(3)], tmp_path / "ocr", lambda *_: None)
+    assert [p.tipo is TipoPagina.VAZIA for p in ps] == [True, True, False]
 
 
 def test_nao_repete_pagina_guardada(tmp_path, tesseract_falso):
@@ -110,3 +110,28 @@ def test_tesseract_de_verdade(tmp_path):
 def test_capa_ruim_nao_recusa_um_livro_com_texto():
     capa = com_confianca(1, 20)
     assert avaliar([capa], total=300) == [1]
+
+
+@pytest.mark.parametrize("linhas, falta", [(2, False), (30, True)])
+def test_avisa_quando_o_tesseract_pula_quase_toda_a_pagina(tmp_path, tesseract_falso, linhas, falta):
+    """Numa foto borrada, ele lê bem duas linhas e pula o resto sem dizer nada."""
+    escrito = [T(72, 105 + 15 * n, "Conta de usuário no servidor") for n in range(linhas)]
+    doc = Documento(criar_pdf(tmp_path / "a.pdf", [escrito]))
+    pagina = reconhecer(doc, [vazia(1)], tmp_path / "ocr", lambda *_: None)[0]
+    assert pagina.falta_ler is falta and len(pagina.linhas) == 2
+
+
+def test_rotulos_ruins_de_uma_figura_nao_condenam_o_texto_bom():
+    boas = "".join(palavra(1, n, k, 100 * k, 1000 + 60 * n, 95, "texto") for n in range(5) for k in range(7))
+    ruins = "".join(palavra(2, n, k, 100 * k, 100 + 20 * n, 40, "x%") for n in range(20) for k in range(4))
+    p = ler_tsv(CABECALHO + boas + ruins, vazia(1), 300)
+    assert len(p.linhas) == 5 and p.falta_ler and avaliar([p], total=30) == []
+    borrada = "".join(palavra(1, n, k, 100 * k, 60 * n, 66, "texto") for n in range(20) for k in range(7))
+    assert avaliar([ler_tsv(CABECALHO + borrada, vazia(1), 300)], total=30) == [1]
+
+
+def test_medida_da_tinta_fica_guardada(tmp_path, tesseract_falso, monkeypatch):
+    doc = Documento(criar_pdf(tmp_path / "a.pdf", [[T(72, 105 + 15 * n, "Conta de usuário") for n in range(30)]]))
+    assert reconhecer(doc, [vazia(1)], tmp_path / "ocr", lambda *_: None)[0].falta_ler
+    monkeypatch.setattr(doc, "foto", lambda *a: pytest.fail("leu a imagem de novo"))
+    assert reconhecer(doc, [vazia(1)], tmp_path / "ocr", lambda *_: None)[0].falta_ler

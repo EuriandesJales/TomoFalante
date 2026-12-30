@@ -277,3 +277,10 @@ def test_pagina_de_exercicios_com_moldura_e_uma_grade_dentro_continua_texto():
                desenhos=moldura + grade((60, 80, 100, 120), (160, 185, 210)))
     r = separar(p, 9.5, set())
     assert textos(r).count(FRASE) == 13
+
+
+def test_o_que_o_ocr_pulou_vira_lacuna_e_o_que_ele_leu_continua():
+    p = pagina(linha(FRASE, 100))
+    p.falta_ler = True
+    r = separar(p, 9.5, set())
+    assert textos(r) == [FRASE] and rotulos(r) == ["figura, página 1"] and r[1].caixa == p.caixa

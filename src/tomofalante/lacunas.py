@@ -78,6 +78,8 @@ def separar(pagina: Pagina, corpo: float, ignorar: set[str]) -> list[Linha | Lac
     grupos += _tabelas(pagina, livres, legendas)
     grupos += _equacoes(pagina, livres)
     grupos += _legendas_sozinhas(pagina, legendas, grupos)
+    if pagina.falta_ler and not any(g.tipo in ("figura", "tabela") for g in grupos):
+        grupos.append(_Grupo("figura", pagina.caixa, len(pagina.linhas)))
     return _rotular(pagina, grupos, livres | set(legendas))
 
 

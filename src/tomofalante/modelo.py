@@ -72,6 +72,7 @@ class Pagina:
     desenhos: list[Desenho] = field(default_factory=list)
     tipo: TipoPagina = TipoPagina.TEXTO
     confianca: float | None = None  # do OCR, de 0 a 100
+    falta_ler: bool = False          # o OCR deixou quase tudo de fora: figura ou foto ruim
 
     @property
     def caixa(self) -> Caixa:
