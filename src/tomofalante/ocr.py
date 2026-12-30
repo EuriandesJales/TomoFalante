@@ -9,7 +9,7 @@ from .modelo import Caixa, Linha, Pagina, TipoPagina, Trecho
 from .pdf import Documento
 
 CORTE = 70            # confiança média abaixo disto: página ruim
-MAXIMO_RUINS = 0.10   # acima disto, o livro é recusado
+MAXIMO_RUINS = 0.10   # do livro; acima disto, ele é recusado
 RISCO = 30            # linha com confiança menor é traço de figura lido como letra
 PROCESSOS = 4         # com 8 não ficou mais rápido no i5-9300HF
 LADO_MAIOR = 3520     # pontos: uma folha A4 em 300 por polegada
@@ -109,9 +109,10 @@ def reconhecer(doc: Documento, paginas: list[Pagina], cache: Path, avisar: Calla
     return paginas
 
 
-def avaliar(paginas: list[Pagina]) -> list[int]:
+def avaliar(paginas: list[Pagina], total: int | None = None) -> list[int]:
+    """Marca as páginas ruins. Recusa se passarem de 10% do livro, que tem `total` páginas."""
     ruins = [p for p in paginas if p.tipo is not TipoPagina.VAZIA and (p.confianca or 0) < CORTE]
-    if len(ruins) > MAXIMO_RUINS * len(paginas):
+    if len(ruins) > max(1 if total else 0, MAXIMO_RUINS * (total or len(paginas))):
         raise LeituraRuim([p.numero for p in ruins])
     for p in ruins:
         p.tipo = TipoPagina.ILEGIVEL

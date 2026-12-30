@@ -8,6 +8,8 @@ from .modelo import ItemSumario, Linha, Pagina
 
 TITULO = re.compile(r"\s*(cap[ií]tulo|t[oó]pico|ap[eê]ndice|unidade|aula|li[cç][aã]o)\b", re.I)
 NUMERADO = re.compile(TITULO.pattern + r"\s*(\d+|[ivxlc]+|[a-z])\b", re.I)
+# até duas palavrinhas antes do título: é como o OCR lê um ícone ao lado dele
+SUJEIRA = re.compile(r"(?:\W*\w{1,3}\W+){0,2}(?=" + NUMERADO.pattern + ")", re.I)
 FORA = re.compile(r"\s*(capa|contracapa|folha de rosto|sum[aá]rio|[ií]ndice|table of contents|contents|cr[eé]ditos|refer[eê]ncias|bibliografia)\b", re.I)
 ITEM = re.compile(r"\[([xX ])\]\s*(\d+)\s*\|\s*([^|]*[^|\s])\s*(?:\|\s*(.*\S)\s*)?")
 CABECALHO = """\
@@ -55,17 +57,26 @@ def _arrumar(lista: list[Capitulo]) -> list[Capitulo]:
 
 
 def do_texto(paginas: list[Pagina]) -> list[Capitulo]:
+    """Acha os títulos pelo tamanho da letra. Havendo "Capítulo 1", "Capítulo 2"..., só eles contam."""
     corpo = tamanho_do_corpo(paginas)
-    lista = []
+    numerados, grandes = [], []
     for pagina in paginas:
         if sum(bool(NUMERADO.match(l.texto)) for l in pagina.linhas) >= 3:
             continue  # é o sumário impresso
         for n, linha in enumerate(pagina.linhas):
-            alto = linha.caixa.y0 < pagina.altura / 3
-            if (NUMERADO.match(linha.texto) and linha.tamanho >= 1.2 * corpo) or (alto and linha.tamanho >= 1.6 * corpo and _tem_palavra(linha)):
-                lista.append(Capitulo(pagina.numero, _titulo_inteiro(pagina.linhas[n:n + 3], corpo)))
+            sujeira = SUJEIRA.match(linha.texto)
+            if sujeira and linha.tamanho >= 1.2 * corpo:
+                titulo = _titulo_inteiro(pagina.linhas[n:n + 3], corpo)[sujeira.end():]
+                numerados.append(Capitulo(pagina.numero, titulo))
                 break
-    return _arrumar(lista)
+        for n, linha in enumerate(pagina.linhas):
+            if linha.caixa.y0 < pagina.altura / 3 and linha.tamanho >= 1.6 * corpo and _tem_palavra(linha):
+                grandes.append(Capitulo(pagina.numero, _titulo_inteiro(pagina.linhas[n:n + 3], corpo)))
+                break
+    if len(numerados) >= 3:
+        return _arrumar(numerados)
+    com_numero = {c.pagina for c in numerados}
+    return _arrumar(numerados + [c for c in grandes if c.pagina not in com_numero])
 
 
 def _tem_palavra(linha: Linha) -> bool:

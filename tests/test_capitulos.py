@@ -83,3 +83,9 @@ def test_lista_sem_nenhum_marcado(tmp_path):
 def test_capitulo_com_apendice_dentro_continua_inteiro():
     r = do_sumario((I("Capítulo 4 Números", 83, (I("4.1 DIVISÃO", 84), I("APÊNDICE 4A MOD", 118))), I("Capítulo 5 AES", 120)))
     assert [c.titulo for c in r if c.incluir] == ["Capítulo 4 Números", "Capítulo 5 AES"]
+
+
+def test_com_capitulos_numerados_os_outros_titulos_grandes_nao_contam():
+    ps = [pagina(1, (60, 14, "Tópico 101: Sistema"), *CORPO), pagina(2, (60, 18, "- Exercícios"), *CORPO), pagina(3, (60, 14, "ES mem Tópico 102: Pacotes"), *CORPO),
+          pagina(4, (60, 14, "Tópico 103: Comandos"), *CORPO), pagina(5, (60, 18, "Apêndices"), *CORPO)]
+    assert [c.titulo for c in do_texto(ps)] == ["Tópico 101: Sistema", "Tópico 102: Pacotes", "Tópico 103: Comandos"]

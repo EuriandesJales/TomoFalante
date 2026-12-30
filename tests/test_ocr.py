@@ -105,3 +105,8 @@ def test_tesseract_de_verdade(tmp_path):
     p, = reconhecer(doc, [vazia(1)], tmp_path / "ocr", lambda *_: None)
     assert p.linhas[0].texto == "A instalação não é difícil"
     assert p.confianca > 80 and 60 < p.linhas[0].caixa.x0 < 85
+
+
+def test_capa_ruim_nao_recusa_um_livro_com_texto():
+    capa = com_confianca(1, 20)
+    assert avaliar([capa], total=300) == [1]
