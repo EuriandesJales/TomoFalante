@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-30-tomofalante-etapa1-design.md` (objetivos, decisões e métricas)
 
-**Situação:** construção não iniciada. Marcar cada passo ao concluir.
+**Situação:** construída em 2026-12-30. Falta o Euriandes ouvir os trechos (Tarefa 12, passo 3).
 
 ## Global Constraints
 
@@ -63,8 +63,8 @@
 - `conferir(voz: str, com_ocr: bool) -> list[Dependencia]`
 - `cli.main(argv: list[str] | None = None) -> int`; comando instalado `tomofalante`
 
-- [ ] **Step 1:** criar o projeto. `pyproject.toml` com `requires-python = ">=3.13"`, layout `src`, comando `tomofalante = "tomofalante.cli:main"`, grupo `dev` com `pytest` e `reportlab`. `.gitignore` com `*.pdf`, `*.mp3`, `*.wav`, `*.m3u8`, `roteiro/`, `.venv/`, `__pycache__/`.
-- [ ] **Step 2:** escrever os testes que falham.
+- [x] **Step 1:** criar o projeto. `pyproject.toml` com `requires-python = ">=3.13"`, layout `src`, comando `tomofalante = "tomofalante.cli:main"`, grupo `dev` com `pytest` e `reportlab`. `.gitignore` com `*.pdf`, `*.mp3`, `*.wav`, `*.m3u8`, `roteiro/`, `.venv/`, `__pycache__/`.
+- [x] **Step 2:** escrever os testes que falham.
 
 ```python
 def test_tesseract_so_e_cobrado_com_ocr(monkeypatch):
@@ -80,10 +80,10 @@ def test_diz_como_instalar(monkeypatch):
     assert "KitMagoLinux" in faltam["piper-tts"]
 ```
 
-- [ ] **Step 3:** `uv run pytest tests/test_dependencias.py`. Esperado: falha por módulo inexistente.
-- [ ] **Step 4:** implementar. A voz existe quando há `.onnx` e `.onnx.json` em `~/.local/share/piper`. O português é conferido com `tesseract --list-langs`. `ffmpeg` só está ok se `ffmpeg -encoders` listar `libmp3lame`. `tomofalante --dependencias` mostra a lista e sai com 0, ou 2 se faltar algo.
-- [ ] **Step 5:** README com o objetivo, uso pessoal, instalação (`uv tool install .`), exemplo de uso e a tabela de dependências do documento.
-- [ ] **Step 6:** `uv run pytest` passa e `uv run tomofalante --dependencias` mostra o estado real da máquina. Commit.
+- [x] **Step 3:** `uv run pytest tests/test_dependencias.py`. Esperado: falha por módulo inexistente.
+- [x] **Step 4:** implementar. A voz existe quando há `.onnx` e `.onnx.json` em `~/.local/share/piper`. O português é conferido com `tesseract --list-langs`. `ffmpeg` só está ok se `ffmpeg -encoders` listar `libmp3lame`. `tomofalante --dependencias` mostra a lista e sai com 0, ou 2 se faltar algo.
+- [x] **Step 5:** README com o objetivo, uso pessoal, instalação (`uv tool install .`), exemplo de uso e a tabela de dependências do documento.
+- [x] **Step 6:** `uv run pytest` passa e `uv run tomofalante --dependencias` mostra o estado real da máquina. Commit.
 
 ### Task 2: Ler o PDF
 
@@ -121,7 +121,7 @@ class Documento:                  # usado com "with"
 
 `fabrica.criar_pdf(caminho, paginas, sumario=(), senha=None)`: cada página é uma lista de `T(x, y, texto, fonte="Helvetica", tamanho=11)`, `I(x, y, largura, altura, cor)` e `R(x, y, largura, altura)` (retângulo vetorial). `sumario` é uma lista de `(nível, título, página)`.
 
-- [ ] **Step 1:** escrever os testes que falham.
+- [x] **Step 1:** escrever os testes que falham.
 
 ```python
 def test_linha_tem_posicao_tamanho_e_acentos(tmp_path):
@@ -145,10 +145,10 @@ def test_senha_e_arquivo_invalido_sao_recusados(tmp_path):
     with pytest.raises(PdfRecusado, match="não é um PDF"): Documento(tmp_path / "n.pdf")
 ```
 
-- [ ] **Step 2:** rodar e ver falhar.
-- [ ] **Step 3:** implementar. Tamanho da letra = `FPDFText_GetFontSize` × escala vertical de `FPDFText_GetMatrix`. Largura fixa: bit 1 das opções de `FPDFText_GetFontInfo`, ou nome com `Courier`, `Mono`, `Consolas`, `Menlo`, `Typewriter`. Símbolo: nome com `Symbol`, `Math`, `CMSY`, `CMMI`, `CMEX`, `WWDOC`. Letras entram na mesma linha quando metade da altura coincide, o que mantém expoentes na linha.
-- [ ] **Step 4:** `uv run pytest tests/test_pdf.py` passa.
-- [ ] **Step 5:** conferir a página 206 do livro de Criptografia: a linha do teorema de Euler sai inteira, com acentos e tamanho 9,5. Commit.
+- [x] **Step 2:** rodar e ver falhar.
+- [x] **Step 3:** implementar. Tamanho da letra = `FPDFText_GetFontSize` × escala vertical de `FPDFText_GetMatrix`. Largura fixa: bit 1 das opções de `FPDFText_GetFontInfo`, ou nome com `Courier`, `Mono`, `Consolas`, `Menlo`, `Typewriter`. Símbolo: nome com `Symbol`, `Math`, `CMSY`, `CMMI`, `CMEX`, `WWDOC`. Letras entram na mesma linha quando metade da altura coincide, o que mantém expoentes na linha.
+- [x] **Step 4:** `uv run pytest tests/test_pdf.py` passa.
+- [x] **Step 5:** conferir a página 206 do livro de Criptografia: a linha do teorema de Euler sai inteira, com acentos e tamanho 9,5. Commit.
 
 ### Task 3: Examinar as páginas
 
@@ -161,7 +161,7 @@ Regras iniciais:
 - `QUEBRADA`: mais de 10% de caracteres inválidos ou de uso privado, ou mais de 30% das palavras de 3 letras ou mais sem vogal, com pelo menos 40 palavras.
 - Português: pelo menos 12% das palavras em uma lista de 30 comuns (`de, a, o, que, e, do, da, em, um, para, ...`).
 
-- [ ] **Step 1:** testes que falham, um por tipo, montando `Pagina` à mão, mais estes:
+- [x] **Step 1:** testes que falham, um por tipo, montando `Pagina` à mão, mais estes:
 
 ```python
 def test_pagina_de_comandos_nao_e_quebrada():
@@ -172,8 +172,8 @@ def test_idioma():
     assert not parece_portugues("The file system is the part that organizes data on a disk for later use. " * 5)
 ```
 
-- [ ] **Step 2:** ver falhar, implementar, ver passar.
-- [ ] **Step 3:** rodar nos quatro livros. Esperado: LPI Linux Pro quase todo `ESCANEADA`; os outros quase todos `TEXTO`. Ajustar os limites se não for assim e registrar aqui o valor final. Commit.
+- [x] **Step 2:** ver falhar, implementar, ver passar.
+- [x] **Step 3:** rodar nos quatro livros. Esperado: LPI Linux Pro quase todo `ESCANEADA`; os outros quase todos `TEXTO`. Ajustar os limites se não for assim e registrar aqui o valor final. Commit.
 
 ### Task 4: OCR
 
@@ -185,7 +185,7 @@ def test_idioma():
 - `CORTE = 70`, `MAXIMO_RUINS = 0.10`
 - `avaliar(paginas: list[Pagina]) -> list[int]`: marca as ruins como `ILEGIVEL` e devolve os números; levanta `LeituraRuim(paginas: list[int])` se passarem de 10%
 
-- [ ] **Step 1:** testes que falham.
+- [x] **Step 1:** testes que falham.
 
 ```python
 def test_tsv_vira_linhas_em_pontos():
@@ -207,10 +207,10 @@ def test_nao_repete_pagina_guardada(tmp_path, tesseract_falso):
     assert tesseract_falso.chamadas == len(paginas)
 ```
 
-- [ ] **Step 2:** ver falhar.
-- [ ] **Step 3:** implementar com `tesseract - - -l por --psm 3 tsv`, imagem pela entrada padrão, 4 processos ao mesmo tempo e `OMP_THREAD_LIMIT=1`. O cache é um TSV por página, gravado com nome provisório e renomeado. Página sem nenhuma palavra tem confiança 0, exceto se a imagem for quase toda branca, que vira `VAZIA`.
-- [ ] **Step 4:** testes passam. Um teste com o Tesseract de verdade é pulado se ele não estiver instalado.
-- [ ] **Step 5:** usar 4 processos (8 não foi mais rápido). Medir 16 páginas do LPI Linux Pro com o modelo instalado e com o `tessdata_best`, em tempo e em letras certas em 3 páginas transcritas à mão fora do repositório. Levar os números ao Euriandes se o `tessdata_best` acertar mais e ficar abaixo de 1 s por página. Registrar no documento. Commit.
+- [x] **Step 2:** ver falhar.
+- [x] **Step 3:** implementar com `tesseract - - -l por --psm 3 tsv`, imagem pela entrada padrão, 4 processos ao mesmo tempo e `OMP_THREAD_LIMIT=1`. O cache é um TSV por página, gravado com nome provisório e renomeado. Página sem nenhuma palavra tem confiança 0, exceto se a imagem for quase toda branca, que vira `VAZIA`.
+- [x] **Step 4:** testes passam. Um teste com o Tesseract de verdade é pulado se ele não estiver instalado.
+- [x] **Step 5:** usar 4 processos (8 não foi mais rápido). Medir 16 páginas do LPI Linux Pro com o modelo instalado e com o `tessdata_best`, em tempo e em letras certas em 3 páginas transcritas à mão fora do repositório. Levar os números ao Euriandes se o `tessdata_best` acertar mais e ficar abaixo de 1 s por página. Registrar no documento. Commit.
 
 ### Task 5: Capítulos
 
@@ -231,7 +231,7 @@ Regras:
 - Pelo texto: linha que case com `TITULO` seguida de número e com letra 1,2 vez maior que a do corpo, ou qualquer linha 1,6 vez maior no terço de cima da página. Página com três ou mais títulos é o sumário impresso e não conta.
 - Formato de `capitulos.txt`: `[x] 39 | Capítulo 02 Técnicas clássicas | PARTE 1: CIFRAS SIMÉTRICAS`. A terceira coluna é opcional, `[ ]` desmarca, e linha com `#` é comentário.
 
-- [ ] **Step 1:** testes que falham.
+- [x] **Step 1:** testes que falham.
 
 ```python
 def test_capitulos_dentro_de_partes():
@@ -259,8 +259,8 @@ def test_lista_errada_diz_a_linha(tmp_path, linha):
 
 Também: `do_texto` acha "Capítulo 1" e "Capítulo 2" em letra grande e ignora a página de sumário impresso.
 
-- [ ] **Step 2:** ver falhar, implementar, ver passar.
-- [ ] **Step 3:** conferir nos livros: Pentest com 24 capítulos, o primeiro na página 15; Criptografia com os capítulos 00 a 20. Commit.
+- [x] **Step 2:** ver falhar, implementar, ver passar.
+- [x] **Step 3:** conferir nos livros: Pentest com 24 capítulos, o primeiro na página 15; Criptografia com os capítulos 00 a 20. Commit.
 
 ### Task 6: Limpeza do texto
 
@@ -281,7 +281,7 @@ Regras:
 - Parágrafo novo: recuo, espaço vertical maior que o normal, mudança de tamanho, ou marcador de lista. Texto que atravessa a página continua se a linha anterior não termina em `.!?:;` e a seguinte começa com minúscula.
 - `para_ouvir`: endereço vira "link", e caracteres das categorias `So`, `Cf`, `Co` e `Cc` saem.
 
-- [ ] **Step 1:** testes que falham.
+- [x] **Step 1:** testes que falham.
 
 ```python
 def test_margens_somem_e_corpo_fica():
@@ -304,7 +304,7 @@ def test_para_ouvir():
 
 Também: nota de rodapé sai do meio da frase que atravessa a página.
 
-- [ ] **Step 2:** ver falhar, implementar, ver passar. Commit.
+- [x] **Step 2:** ver falhar, implementar, ver passar. Commit.
 
 ### Task 7: Lacunas
 
@@ -336,7 +336,7 @@ Regras:
 - **Legenda:** `^(Figura|Fig\.|Tabela|Quadro)\s+[A-Z]?\d+([.\-–]\d+)*`. Fica como texto e marca `tem_legenda`.
 - **Página ilegível:** uma lacuna do tipo "página" no lugar da página inteira.
 
-- [ ] **Step 1:** testes que falham.
+- [x] **Step 1:** testes que falham.
 
 ```python
 def test_equacao_numerada():
@@ -365,8 +365,8 @@ def test_logotipo_repetido_e_ignorado(): ...
     # mesma imagem em 5 páginas: nenhuma lacuna
 ```
 
-- [ ] **Step 2:** ver falhar, implementar, ver passar.
-- [ ] **Step 3:** conferir a página 206 do Criptografia e a 100 do Pentest: as equações e a figura saem do texto, e nenhuma frase some. Commit.
+- [x] **Step 2:** ver falhar, implementar, ver passar.
+- [x] **Step 3:** conferir a página 206 do Criptografia e a 100 do Pentest: as equações e a figura saem do texto, e nenhuma frase some. Commit.
 
 ### Task 8: Roteiro
 
@@ -381,7 +381,7 @@ O roteiro começa com a parte (se houver) e o título, um parágrafo por bloco, 
 
 Falas: código, "Bloco de código."; equação, "Expressão matemática." ou "Expressão matemática 8.4."; equações seguidas, "Expressões matemáticas."; com legenda, nada; sem legenda, "Imagem." ou "Tabela."; página, "Página 37, ilegível.".
 
-- [ ] **Step 1:** testes que falham.
+- [x] **Step 1:** testes que falham.
 
 ```python
 def test_falas_das_lacunas():
@@ -409,7 +409,7 @@ def test_capitulo_so_com_figuras(): ...
     # texto_falado devolve título e "Imagem.", nunca vazio
 ```
 
-- [ ] **Step 2:** ver falhar, implementar, ver passar. Commit.
+- [x] **Step 2:** ver falhar, implementar, ver passar. Commit.
 
 ### Task 9: Voz
 
@@ -420,7 +420,7 @@ def test_capitulo_so_com_figuras(): ...
 - `gerar(texto: str, destino: Path, faixa: Faixa, voz: str, ritmo: float) -> float` (duração em segundos)
 - `class FalhaNaVoz(Exception)`
 
-- [ ] **Step 1:** testes que falham. Os três primeiros usam programas falsos colocados no `PATH`; o último usa Piper e `ffmpeg` de verdade e é pulado sem eles.
+- [x] **Step 1:** testes que falham. Os três primeiros usam programas falsos colocados no `PATH`; o último usa Piper e `ffmpeg` de verdade e é pulado sem eles.
 
 ```python
 def test_falha_nao_deixa_arquivo(tmp_path, ffmpeg_que_falha):   # como disco cheio
@@ -440,9 +440,9 @@ def test_mp3_de_verdade(tmp_path):
     assert (i["title"], i["album"], i["track"]) == ("Capítulo 1", "Livro", "1/3")
 ```
 
-- [ ] **Step 2:** ver falhar.
-- [ ] **Step 3:** implementar: `piper-tts -m <voz> --output-raw --sentence-silence 0.3 --length-scale <ritmo>` ligado direto ao `ffmpeg` (`s16le`, mono, taxa lida do `.onnx.json`, `libmp3lame`, 64k). Gravar em `<nome>.parcial` e renomear no fim. O texto entra por arquivo temporário, para não travar em capítulo longo.
-- [ ] **Step 4:** testes passam. Commit.
+- [x] **Step 2:** ver falhar.
+- [x] **Step 3:** implementar: `piper-tts -m <voz> --output-raw --sentence-silence 0.3 --length-scale <ritmo>` ligado direto ao `ffmpeg` (`s16le`, mono, taxa lida do `.onnx.json`, `libmp3lame`, 64k). Gravar em `<nome>.parcial` e renomear no fim. O texto entra por arquivo temporário, para não travar em capítulo longo.
+- [x] **Step 4:** testes passam. Commit.
 
 ### Task 10: O comando completo
 
@@ -467,7 +467,7 @@ Regras:
 - O idioma é avaliado no livro inteiro, depois do OCR.
 - Sem terminal interativo e sem `--sim`, sair com 2 e explicar.
 
-- [ ] **Step 1:** testes que falham, com `voz.gerar` trocado por um falso que conta chamadas.
+- [x] **Step 1:** testes que falham, com `voz.gerar` trocado por um falso que conta chamadas.
 
 ```python
 def test_livro_completo(tmp_path, gerar_falso):
@@ -499,8 +499,8 @@ def test_mudar_a_lista_pergunta_antes_de_trocar_roteiro_editado(tmp_path): ...
 
 No `test_cli.py`: códigos de saída para PDF com senha (2), escaneamento ruim (2, com a lista de páginas), texto em inglês com resposta "não" (2), Tesseract ausente num livro escaneado (2, com o comando de instalação), capítulo com falha (1) e entrada sem terminal (2). A tela mostra a lista como no documento, e `e` abre `$EDITOR` ou, sem ele, `nano`; lista inválida mostra a linha errada e volta à pergunta.
 
-- [ ] **Step 2:** ver falhar, implementar, ver passar: `uv run pytest`.
-- [ ] **Step 3:** rodar de verdade um PDF pequeno criado pela fábrica e tocar a pasta no `mpv`: avançar troca de capítulo. Commit.
+- [x] **Step 2:** ver falhar, implementar, ver passar: `uv run pytest`.
+- [x] **Step 3:** rodar de verdade um PDF pequeno criado pela fábrica e tocar a pasta no `mpv`: avançar troca de capítulo. Commit.
 
 ### Task 11: Descrever à mão
 
@@ -529,7 +529,7 @@ Regras:
 - Imagem com `kitten icat` quando `TERM` for `xterm-kitty`; senão, `xdg-open` num arquivo temporário.
 - `--descrever` antes de existir roteiro cria os roteiros primeiro. Sem lacunas abertas, avisa e sai com 0.
 
-- [ ] **Step 1:** testes que falham, com um descritor falso que devolve respostas prontas.
+- [x] **Step 1:** testes que falham, com um descritor falso que devolve respostas prontas.
 
 ```python
 def test_descricao_entra_no_roteiro_e_na_lacuna(livro_com_3_lacunas):
@@ -554,20 +554,20 @@ def test_so_o_capitulo_alterado_ganha_audio_novo(livro_com_3_lacunas, gerar_fals
     # depois de descrever no capítulo 1, processar gera 1 áudio
 ```
 
-- [ ] **Step 2:** ver falhar, implementar, ver passar.
-- [ ] **Step 3:** de verdade, no terminal: descrever uma figura e uma equação de um livro, sair com `q`, voltar e refazer o áudio do capítulo. Conferir se os recortes mostram a figura inteira. Commit.
+- [x] **Step 2:** ver falhar, implementar, ver passar.
+- [x] **Step 3:** de verdade, no terminal: descrever uma figura e uma equação de um livro, sair com `q`, voltar e refazer o áudio do capítulo. Conferir se os recortes mostram a figura inteira. Commit.
 
 ### Task 12: Conferência com os quatro livros
 
 **Files:** Create `docs/conferencia-etapa1.md`; Modify `README.md` e o documento, se algo medido mudar
 
-- [ ] **Step 1:** gerar só os roteiros dos quatro livros, um por vez: `uv run tomofalante --so-roteiro --sim <livro>`, com `--saida` numa pasta temporária.
-- [ ] **Step 2:** para cada livro, comparar três páginas (começo, meio e fim) com a imagem da página. Anotar texto perdido, lixo, ordem errada e lacuna errada. Corrigir o que for defeito, com um teste antes.
+- [x] **Step 1:** gerar só os roteiros dos quatro livros, um por vez: `uv run tomofalante --so-roteiro --sim <livro>`, com `--saida` numa pasta temporária.
+- [x] **Step 2:** para cada livro, comparar três páginas (começo, meio e fim) com a imagem da página. Anotar texto perdido, lixo, ordem errada e lacuna errada. Corrigir o que for defeito, com um teste antes.
 - [ ] **Step 3:** gerar o áudio de um capítulo de cada livro e medir o tempo. O Euriandes ouve um trecho de cada.
-- [ ] **Step 4:** testar interrupção de verdade com Ctrl+C no meio de um capítulo e continuar.
-- [ ] **Step 5:** testar a recusa com 10 páginas do LPI Linux Pro borradas de propósito. Ajustar `CORTE` se páginas ilegíveis passarem ou páginas boas forem recusadas.
-- [ ] **Step 6:** medir todas as linhas da tabela "Métricas" do documento, inclusive um capítulo gerado sem rede (`unshare -rn`).
-- [ ] **Step 7:** registrar em `docs/conferencia-etapa1.md` cada métrica com meta e resultado, o que foi testado e os limites que ficaram, sem trechos dos livros. Commit.
+- [x] **Step 4:** testar interrupção de verdade com Ctrl+C no meio de um capítulo e continuar.
+- [x] **Step 5:** testar a recusa com 10 páginas do LPI Linux Pro borradas de propósito. Ajustar `CORTE` se páginas ilegíveis passarem ou páginas boas forem recusadas.
+- [x] **Step 6:** medir todas as linhas da tabela "Métricas" do documento, inclusive um capítulo gerado sem rede (`unshare -rn`).
+- [x] **Step 7:** registrar em `docs/conferencia-etapa1.md` cada métrica com meta e resultado, o que foi testado e os limites que ficaram, sem trechos dos livros. Commit.
 
 ## Precisa do Euriandes
 

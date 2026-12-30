@@ -141,7 +141,9 @@ Cuidado encontrado no LPI Linux Pro: cada página declara as 267 imagens do livr
 
 - Tesseract em português, no computador. O texto reconhecido fica guardado, então o OCR não se repete.
 - O Tesseract informa uma confiança por palavra. As páginas boas testadas ficaram entre 86 e 95.
-- Página com média abaixo de 70 é considerada ruim. O valor é inicial e deve ser ajustado com um escaneamento ruim de verdade **(proposta)**.
+- Página com média abaixo de 70 é considerada ruim **(proposta)**. O valor foi conferido com páginas borradas de propósito.
+- Se a página ruim tem cinco ou mais linhas quase perfeitas, o problema é uma figura: o texto bom é aproveitado e o resto vira lacuna.
+- O Tesseract pode pular quase uma página inteira sem avisar. A ferramenta mede quanta tinta ficou fora do que foi lido; acima de 70%, o lugar vira uma lacuna "figura".
 - Se mais de 10% das páginas reconhecidas forem ruins, a ferramenta para, lista essas páginas e não gera áudio. Até 10%, cada página ruim vira lacuna e aparece no resumo final **(proposta)**.
 - Se o Tesseract ou o português dele não estiver instalado, a ferramenta mostra o comando de instalação. Ela não instala nada sozinha.
 
@@ -150,7 +152,7 @@ Cuidado encontrado no LPI Linux Pro: cada página declara as 267 imagens do livr
 Nesta ordem, até uma funcionar:
 
 1. O sumário embutido no PDF. O nível usado é aquele em que os títulos parecem capítulos. No livro de Criptografia, as "PARTES" estão acima dos capítulos. O nome da parte é falado no começo do primeiro capítulo dela **(proposta)**.
-2. Títulos no texto, como "Capítulo 3", ou linhas em letra bem maior.
+2. Títulos no texto, como "Capítulo 3". Só quando há menos de três deles valem também as linhas em letra bem maior.
 3. A pessoa escreve a lista à mão.
 
 A lista sempre aparece para confirmação. A opção de editar abre `capitulos.txt`, uma linha por capítulo com página inicial e título. Capa, sumário, créditos, referências e índice remissivo vêm desmarcados, e dá para marcar **(proposta)**.
@@ -193,6 +195,7 @@ Limites conhecidos:
 
 - Símbolos no meio da frase podem sair errados: no livro de Criptografia, "φ(n)" é extraído como "f(n)".
 - Em página escaneada, separar código, tabela e equação do texto é menos confiável.
+- Os outros limites, vistos na conferência, estão em `docs/conferencia-etapa1.md`.
 
 ### 5. Gerar o áudio
 
@@ -234,9 +237,9 @@ Mostra os capítulos gerados, a duração total, quantas lacunas ficaram por tip
 ## Tempo esperado
 
 - Voz: 76 s de áudio em 5 s, cerca de 14 vezes mais rápido que a fala. O livro de Criptografia, com 578 páginas e umas 23 h de áudio, levaria perto de 2 h.
-- OCR: menos de 1 min para as 267 páginas do LPI Linux Pro com 4 processos, ou cerca de 3 min com um. Com 8 processos não melhorou. Não inclui o tempo de desenhar as páginas.
+- OCR: 2 min 45 s para as 267 páginas do LPI Linux Pro, medidos com 4 processos e o computador em uso. Com 8 processos não melhorou.
 
-São projeções a partir de amostras curtas.
+O tempo da voz é uma projeção a partir de um capítulo por livro.
 
 ## Métricas
 
@@ -255,7 +258,7 @@ As metas são **(proposta)**. "Hoje" é o que já foi medido em amostras, antes 
 | Tamanho do áudio | Cerca de 29 MB por hora (cálculo) | Até 30 MB por hora | Arquivos gerados |
 | Acessos à internet | Não medido | 0 | Gerar um capítulo com a rede desligada |
 
-Uma meta não atingida é registrada com o número real, e o Euriandes decide se corrige ou aceita.
+Os resultados estão em `docs/conferencia-etapa1.md`. Uma meta não atingida é registrada com o número real, e o Euriandes decide se corrige ou aceita.
 
 Para a etapa 2, as metas iniciais são custo zero, nenhuma lacuna enviada duas vezes e nenhum texto de pessoa trocado pela IA. Referência de volume: o Criptografia tem cerca de 270 figuras e tabelas com legenda, e o Pentest, cerca de 165, fora as equações.
 
