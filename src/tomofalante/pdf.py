@@ -31,6 +31,7 @@ class _Letra:
     simbolo: bool
     ordem: int
     depois_de_espaco: bool
+    talvez_espaco: bool
 
 
 class Documento:
@@ -118,7 +119,7 @@ def _so_imagem(pagina: Pagina) -> Pagina:
 
 
 def _letras(texto, esquerda: float, topo: float, folha: Caixa) -> tuple[list[_Letra], int]:
-    letras, tortas, espaco = [], 0, False
+    letras, tortas, espaco, palpite = [], 0, False, False
     nome, opcoes, matriz, ret = ctypes.create_string_buffer(256), ctypes.c_int(), c.FS_MATRIX(), c.FS_RECTF()
     for i in range(texto.count_chars()):
         codigo = c.FPDFText_GetUnicode(texto, i)
@@ -126,8 +127,10 @@ def _letras(texto, esquerda: float, topo: float, folha: Caixa) -> tuple[list[_Le
         if letra and letra in HIFEN:
             letra = "-"
         if not letra or letra.isspace():
-            # Espaço que o PDFium inventou não vale: a distância entre as letras decide.
-            espaco = espaco or c.FPDFText_IsGenerated(texto, i) != 1
+            if c.FPDFText_IsGenerated(texto, i) == 1:
+                palpite = True  # o PDFium supôs um espaço: vale se houver alguma distância
+            else:
+                espaco = True
             continue
         if c.FPDFText_IsGenerated(texto, i) == 1 and letra != "-":
             continue
@@ -143,8 +146,8 @@ def _letras(texto, esquerda: float, topo: float, folha: Caixa) -> tuple[list[_Le
         fonte = nome.value.decode("utf-8", "replace")
         escala = abs(matriz.d) if c.FPDFText_GetMatrix(texto, i, matriz) else 1.0
         letras.append(_Letra(letra, caixa, c.FPDFText_GetFontSize(texto, i) * escala,
-                             bool(opcoes.value & 1) or bool(FIXA.search(fonte)), bool(SIMBOLO.search(fonte)), i, espaco))
-        espaco = False
+                             bool(opcoes.value & 1) or bool(FIXA.search(fonte)), bool(SIMBOLO.search(fonte)), i, espaco, palpite))
+        espaco = palpite = False
     return letras, tortas
 
 
@@ -191,7 +194,7 @@ def _linha(letras: list[_Letra]) -> Linha:
             textos.append(letra.texto)
             continue
         seguida = letra.ordem > antes.ordem
-        if (letra.depois_de_espaco and seguida) or vao > 0.2 * tamanho:
+        if (letra.depois_de_espaco and seguida) or vao > (0.1 if letra.talvez_espaco else 0.2) * tamanho:
             textos[-1] += " "
         grupos[-1].append(letra)
         textos[-1] += letra.texto

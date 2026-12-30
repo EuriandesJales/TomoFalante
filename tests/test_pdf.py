@@ -74,3 +74,9 @@ def test_senha_e_arquivo_invalido_sao_recusados(tmp_path):
         Documento(tmp_path / "n.pdf")
     with pytest.raises(PdfRecusado, match="não encontrei"):
         Documento(tmp_path / "x.pdf")
+
+
+def test_espaco_apertado_na_troca_de_fonte(tmp_path):
+    # "OK" termina em 87,9; a palavra seguinte começa 2,1 pontos depois, sem espaço escrito
+    p = abrir(tmp_path, [[T(72, 100, "OK"), T(90, 100, "para", fonte="Helvetica-Oblique")]])
+    assert p.pagina(1).linhas[0].texto == "OK para"
