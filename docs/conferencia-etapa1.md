@@ -8,9 +8,9 @@ Feita em 2026-12-30, num i5-9300HF, com quatro livros do Euriandes: Pentest em r
 |---|---|---|---|
 | Velocidade da voz | 10x a fala ou mais | 14,2x, 15,7x, 16,5x e 13,9x, um capítulo por livro | sim |
 | Velocidade do OCR | Até 1 s por página | 0,62 s no LPI inteiro, com desenho das páginas e o computador em uso | sim |
-| Letras certas no OCR, página nítida | 97% ou mais | 98,1% e 98,9% em 16 páginas, nas duas formas de contar | sim |
+| Letras certas no OCR, página nítida | 97% ou mais | 98,1% e 98,9%, em duas páginas transcritas à mão (o plano pedia três) | sim |
 | Capítulos certos, livro com sumário | 100% | Pentest: 24 de 24. Criptografia: capítulos 00 a 20, dentro das partes | sim |
-| Figuras e tabelas com legenda reconhecidas | 90% ou mais | Todas as legendas achadas no texto dos quatro livros têm lacuna; 96% a 100% com o lugar certo no Pentest, no Criptografia e no Guia | sim |
+| Figuras e tabelas com legenda reconhecidas | 90% ou mais | Todas as legendas achadas no texto dos quatro livros têm lacuna; 97% a 100% com o lugar certo no Pentest, no Criptografia e no Guia | sim |
 | Frases perdidas sem registro | 0 | 0 em 12 páginas, três por livro | sim |
 | Cabeçalho, rodapé ou número lido por engano | 0 | 0 nas mesmas 12 páginas | sim |
 | Trabalho refeito depois de interromper | Só o capítulo interrompido | Ctrl+C no segundo capítulo: o primeiro ficou intacto, e nenhum processo sobrou | sim |
@@ -37,7 +37,7 @@ No LPI, só 6 das 9 lacunas com legenda têm o lugar certo da figura. Nas outras
 ## Limites que ficaram
 
 - Em página escaneada, código sem `$` ou `#` na frente é lido como texto.
-- Em página borrada, mas ainda legível, o Tesseract pode pular até um terço das palavras sem avisar. O aviso só aparece quando ele pula quase a página toda.
+- Em página borrada, mas ainda legível, o Tesseract pode pular palavras sem avisar: perto de um quinto na pior página medida. O aviso só aparece quando ele pula quase a página toda.
 - Matriz pequena no meio da frase é lida como letras soltas.
 - O título vertical do eixo de alguns gráficos sai cortado no recorte.
 - Tabela que continua na página seguinte é anunciada de novo.
