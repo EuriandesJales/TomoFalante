@@ -15,6 +15,8 @@ PERTO = 36.0           # pontos entre a legenda e a figura, umas 3 linhas
 
 LEGENDA = re.compile(r"(Figura|Fig\.|Tabela|Quadro)\s+([A-Z]?\d+(?:[.\-–]\d+)*)\s*[.:–—-]*\s*(.?)", re.I)
 PROMPT = re.compile(r"(?:\[?[\w.-]+@[\w.-]+[^#$]{0,40}[#$]|[#$])\s+\S")
+# em letra miúda, denuncia programa ou arquivo de configuração: #!/bin/sh, rede={, }, nome="valor"
+SINTAXE = re.compile(r"#!/|.*\{$|\}$|(?=.*[-=(\d])[ -~]+;$|[A-Za-z_][\w.-]{2,}=\S+$")
 NUMERO = re.compile(r"\((\d+[.\-]\d+)\)\s*$")
 OPERADOR = re.compile(r"[=≡≤≥≠≈∑∏∫√×÷±∈]")
 PALAVRA = re.compile(r"[^\W\d_]{4,}")
@@ -234,7 +236,7 @@ def _corridas(livres: set[int], serve) -> list[list[int]]:
 
 def _codigos(pagina: Pagina, livres: set[int], miudas: set[int]) -> list[_Grupo]:
     linhas, grupos = pagina.linhas, []
-    codigo = {k for k in livres if linhas[k].fixa or PROMPT.match(linhas[k].texto)}
+    codigo = {k for k in livres if linhas[k].fixa or PROMPT.match(linhas[k].texto) or (k in miudas and SINTAXE.match(linhas[k].texto))}
     inicio = 0  # letra miúda no alto da página: o código veio da página anterior
     while inicio in miudas & livres and len(linhas[inicio].trechos) < 2:
         inicio += 1

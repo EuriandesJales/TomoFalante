@@ -4,15 +4,18 @@ import os
 import shlex
 import subprocess
 import sys
+import tempfile
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 
 from . import capitulos
 from .capitulos import Capitulo, ListaInvalida
 from .dependencias import Dependencia, conferir
-from .livro import Cancelado, FaltaDependencia, LivroDiferente, Opcoes, Resumo, processar
+from .descrever import Acao, Pedido, Resposta, percorrer
+from .livro import Cancelado, FaltaDependencia, LivroDiferente, Opcoes, Resumo, exigir, gerar_audios, pasta_do_livro, processar
 from .ocr import FalhaNoOcr, LeituraRuim
-from .pdf import PdfRecusado
+from .pdf import Documento, PdfRecusado
 
 VOZ = "pt_BR-faber-medium"
 PLURAL = {"código": "códigos", "equação": "equações", "figura": "figuras", "tabela": "tabelas", "página": "páginas ilegíveis"}
@@ -43,7 +46,7 @@ class Terminal:
             if resposta == "":
                 return lista
             if resposta == "e":
-                self._editar(arquivo)
+                abrir_editor(arquivo)
                 try:
                     lista = capitulos.ler(arquivo, total)
                 except ListaInvalida as erro:
@@ -68,12 +71,58 @@ class Terminal:
         except EOFError:
             return None
 
-    def _editar(self, arquivo: Path) -> None:
-        editor = shlex.split(os.environ.get("EDITOR") or "nano")
+
+class Pessoa:
+    """Pergunta a descrição de cada lacuna a quem está no terminal."""
+    origem = "pessoa"
+
+    def __init__(self, temporaria: Path):
+        self.temporaria = temporaria
+        self.mostrada = None
+
+    def descrever(self, pedido: Pedido) -> Resposta:
+        lacuna = pedido.lacuna
+        if self.mostrada == lacuna.rotulo:
+            print("Escreva um texto que não esteja vazio nem comece com [FALTA.")
+        else:
+            self.mostrada = lacuna.rotulo
+            print(f"\nLacuna {pedido.posicao} de {pedido.total}, {pedido.capitulo}, página {lacuna.pagina}\n{lacuna.rotulo}")
+            if pedido.antes:
+                print(f"Antes: {'...' if len(pedido.antes) > 200 else ''}{pedido.antes[-200:]}")
+            if pedido.legenda:
+                print(f"Legenda: {pedido.legenda}")
+            mostrar_imagem(pedido.imagem, self.temporaria / f"lacuna-{pedido.posicao}.png")
         try:
-            subprocess.run([*editor, str(arquivo)])
-        except OSError as erro:
-            print(f"Não consegui abrir o editor {editor[0]}: {erro}. Edite {arquivo} e volte aqui.")
+            texto = input("\nDescrição, ou [Enter] pular  [n] não descrever  [e] editor  [q] sair\n> ").strip()
+        except EOFError:
+            return Resposta(Acao.SAIR)
+        if texto.lower() == "e":
+            arquivo = self.temporaria / "descricao.txt"
+            arquivo.write_text("", encoding="utf-8")
+            abrir_editor(arquivo)
+            return Resposta(Acao.DESCREVER, arquivo.read_text(encoding="utf-8"))
+        acao = {"": Acao.PULAR, "n": Acao.DISPENSAR, "q": Acao.SAIR}.get(texto.lower(), Acao.DESCREVER)
+        return Resposta(acao, texto if acao is Acao.DESCREVER else "")
+
+
+def mostrar_imagem(png: bytes, arquivo: Path) -> None:
+    """Dentro do terminal, se for o kitty; senão, no visualizador do sistema."""
+    arquivo.write_bytes(png)
+    try:
+        if os.environ.get("TERM") == "xterm-kitty":
+            subprocess.run(["kitten", "icat", str(arquivo)])
+        else:
+            subprocess.Popen(["xdg-open", str(arquivo)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError as erro:
+        print(f"Não consegui mostrar a imagem ({erro}). Ela está em {arquivo}.")
+
+
+def abrir_editor(arquivo: Path) -> None:
+    editor = shlex.split(os.environ.get("EDITOR") or "nano")
+    try:
+        subprocess.run([*editor, str(arquivo)])
+    except OSError as erro:
+        print(f"Não consegui abrir o editor {editor[0]}: {erro}. Edite {arquivo} e volte aqui.")
 
 
 def _quantos(n: int, um: str, varios: str) -> str:
@@ -132,6 +181,7 @@ def _opcoes(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--ritmo", type=_ritmo, default=1.0, help="menor fala mais rápido: 0.8 é 25%% mais rápido (padrão: 1.0)")
     parser.add_argument("--saida", type=Path, default=Path("~/Músicas/TomoFalante"), help="onde criar a pasta do livro (padrão: ~/Músicas/TomoFalante)")
     parser.add_argument("--so-roteiro", action="store_true", help="escreve os roteiros e para antes do áudio")
+    parser.add_argument("--descrever", action="store_true", help="mostra cada figura, equação, tabela ou código e pergunta o que a voz deve dizer")
     parser.add_argument("--sim", action="store_true", help="aceita a lista de capítulos sem perguntar")
     parser.add_argument("--dependencias", action="store_true", help="confere os programas necessários e sai")
     opcoes = parser.parse_args(argv)
@@ -140,17 +190,42 @@ def _opcoes(argv: list[str] | None) -> argparse.Namespace:
     return opcoes
 
 
+def descrever(pdf: Path, opcoes: Opcoes, tela: Terminal) -> Resumo | None:
+    """Percorre as lacunas. Devolve o resumo só se o áudio foi refeito."""
+    with Documento(pdf) as doc:
+        if pasta_do_livro(pdf, opcoes.saida).estado["lista"] is None:
+            processar(pdf, replace(opcoes, so_roteiro=True), tela)
+        pasta = pasta_do_livro(pdf, opcoes.saida)
+        with tempfile.TemporaryDirectory(prefix="tomofalante-") as temporaria:
+            pessoa = Pessoa(Path(temporaria))
+            mudou = percorrer(pasta, doc, pessoa)
+    if pessoa.mostrada is None:
+        print("Nenhuma lacuna aberta neste livro.")
+    if not mudou:
+        return None
+    if pasta.estado["audios"] and not opcoes.so_roteiro:
+        if tela.confirmar(f"Refazer agora o áudio de {_quantos(len(mudou), 'capítulo que mudou', 'capítulos que mudaram')}?"):
+            exigir(conferir(opcoes.voz, com_ocr=False))
+            return gerar_audios(pasta, [Capitulo(**c) for c in pasta.estado["lista"]], pdf.stem, opcoes, tela)
+    print("Descrições gravadas. Para levar ao áudio, rode o comando sem --descrever.")
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     pedido = _opcoes(argv)
     if pedido.dependencias:
         return 0 if mostrar_dependencias(conferir(pedido.voz, com_ocr=True)) else 2
+    if pedido.descrever and not sys.stdin.isatty():
+        print("Para descrever, rode num terminal: preciso perguntar.", file=sys.stderr)
+        return 2
     if not pedido.sim and not sys.stdin.isatty():
         print("Sem um terminal para mostrar a lista de capítulos. Use --sim para aceitar a que for encontrada.", file=sys.stderr)
         return 2
     os.nice(10)  # o resto do computador continua respondendo
     opcoes = Opcoes(pedido.saida, pedido.voz, pedido.ritmo, pedido.so_roteiro, pedido.sim)
+    tela = Terminal(pedido.sim)
     try:
-        resumo = processar(pedido.pdf, opcoes, Terminal(pedido.sim))
+        resumo = descrever(pedido.pdf, opcoes, tela) if pedido.descrever else processar(pedido.pdf, opcoes, tela)
     except KeyboardInterrupt:
         print("\nInterrompido. Rode o mesmo comando de novo: ele continua de onde parou.", file=sys.stderr)
         return 130
@@ -166,6 +241,8 @@ def main(argv: list[str] | None = None) -> int:
     except (PdfRecusado, LivroDiferente, Cancelado, ListaInvalida, FalhaNoOcr, OSError) as erro:
         print(f"\nParei: {erro}.", file=sys.stderr)
         return 2
+    if resumo is None:
+        return 0
     mostrar_resumo(resumo, pedido.so_roteiro)
     return 1 if resumo.falhas else 0
 

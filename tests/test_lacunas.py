@@ -231,3 +231,17 @@ def test_imagem_pequena_com_legenda_e_achada():
     p = pagina(linha(FRASE, 80), linha("Figura 8.2 – Inserindo a senha.", 190), linha(FRASE, 210), desenhos=[Desenho(Caixa(200, 110, 400, 150), True, "a")])
     r = separar(p, 9.5, set())
     assert not r[1].suposta and r[1].caixa.x0 == 200
+
+
+def test_arquivo_de_configuracao_e_codigo_e_nao_equacao():
+    r = separar(pagina(linha("O arquivo contém as informações da rede a ser conectada agora:", 100),
+                       linha("network={", 120, x=93, tam=7), linha('ssid="REDE_1"', 130, x=101, tam=7), linha("scan_ssid=1", 140, x=101, tam=7), linha("}", 150, x=93, tam=7),
+                       linha("O programa deverá ter o seguinte conteúdo no começo do arquivo:", 180),
+                       linha("#!/bin/bash", 200, x=93, tam=7), linha("dhclient wlan0", 210, x=93, tam=7),
+                       linha("Uma frase comum fecha a página sem mais nenhum comando nela.", 240)), 9.5, set())
+    assert rotulos(r) == ["código, página 1", "código, página 1, nº 2"] and len(textos(r)) == 3
+
+
+def test_item_de_lista_com_ponto_e_virgula_continua_texto():
+    r = separar(pagina(linha(FRASE, 80), linha("Realçar contraste em cores;", 100, x=93, tam=7), linha("Aumentar o cursor;", 110, x=93, tam=7)), 9.5, set())
+    assert rotulos(r) == []

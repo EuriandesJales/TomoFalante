@@ -143,7 +143,7 @@ def nomear(lista: list[Capitulo]) -> list[tuple[str, Capitulo]]:
 def processar(pdf: Path, opcoes: Opcoes, tela: Tela) -> Resumo:
     with Documento(pdf) as doc:
         if not opcoes.so_roteiro:
-            _exigir(conferir(opcoes.voz, com_ocr=False))
+            exigir(conferir(opcoes.voz, com_ocr=False))
         pasta = pasta_do_livro(pdf, opcoes.saida)
         paginas = None
         if pasta.lista.exists():
@@ -172,7 +172,7 @@ def _lista_em_json(lista: list[Capitulo]) -> list[dict]:
     return [asdict(c) for c in lista]
 
 
-def _exigir(lista: Iterable[Dependencia]) -> None:
+def exigir(lista: Iterable[Dependencia]) -> None:
     if faltam := [d for d in lista if not d.ok]:
         raise FaltaDependencia(faltam)
 
@@ -186,7 +186,7 @@ def _analisar(doc: Documento, pasta: Pasta, opcoes: Opcoes, tela: Tela) -> list[
         paginas.append(pagina)
         tela.andamento("Lendo o PDF", n, doc.total)
     if fotos := [p for p in paginas if p.tipo in PARA_OCR]:
-        _exigir(conferir(opcoes.voz, com_ocr=True) if not opcoes.so_roteiro else
+        exigir(conferir(opcoes.voz, com_ocr=True) if not opcoes.so_roteiro else
                 [d for d in conferir(opcoes.voz, com_ocr=True) if "tesseract" in d.nome])
         ocr.reconhecer(doc, fotos, pasta.roteiros / ".ocr", lambda feito, total: tela.andamento("Reconhecendo texto", feito, total))
         ocr.avaliar(fotos, total=doc.total)
