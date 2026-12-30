@@ -245,3 +245,35 @@ def test_arquivo_de_configuracao_e_codigo_e_nao_equacao():
 def test_item_de_lista_com_ponto_e_virgula_continua_texto():
     r = separar(pagina(linha(FRASE, 80), linha("Realçar contraste em cores;", 100, x=93, tam=7), linha("Aumentar o cursor;", 110, x=93, tam=7)), 9.5, set())
     assert rotulos(r) == []
+
+
+def grade(xs, ys):
+    """Os riscos de uma tabela, um pedaço por célula, como o Word e o InDesign gravam."""
+    deitados = [Desenho(Caixa(a, y, b, y + 1), False, "") for y in ys for a, b in zip(xs, xs[1:])]
+    return deitados + [Desenho(Caixa(x, a, x + 1, b), False, "") for x in xs for a, b in zip(ys, ys[1:])]
+
+
+def test_tabela_riscada_sem_legenda():
+    p = pagina(linha(FRASE, 80), linha("Risco do tratamento", 105, x=110), linha("P I", 120, x=310), linha(FRASE, 180), desenhos=grade((100, 300, 400), (100, 115, 130, 150)))
+    r = separar(p, 9.5, set())
+    assert rotulos(r) == ["tabela, página 1"] and textos(r) == [FRASE, FRASE]
+    assert isinstance(r[1], Lacuna) and r[1].caixa.y1 >= 150
+
+
+def test_moldura_de_uma_coluna_continua_texto():
+    p = pagina(linha(FRASE, 105, x=110), linha(FRASE, 120, x=110), desenhos=grade((100, 400), (100, 115, 130, 150)))
+    assert rotulos(separar(p, 9.5, set())) == []
+
+
+def test_configuracao_com_espacos_em_volta_do_igual():
+    p = pagina(linha(FRASE[:-1] + ":", 80), linha("default_storage = file://", 100, x=93, tam=7), linha("limit = 0", 110, x=93, tam=7),
+               linha("rpc_clients = 192.168.1.2 192.168.1.5", 120, x=93), linha("rpc_server = true", 132, x=93), linha("size = 75000", 145, x=93, tam=7), linha(FRASE, 170))
+    assert rotulos(separar(p, 9.5, set())) == ["código, página 1"]
+
+
+def test_pagina_de_exercicios_com_moldura_e_uma_grade_dentro_continua_texto():
+    moldura = grade((60, 540), (60, 160, 400, 700))
+    p = pagina(linha(FRASE, 80), linha("M F H", 175, x=70), linha("U N O", 190, x=70), *[linha(FRASE, y) for y in range(300, 660, 30)],
+               desenhos=moldura + grade((60, 80, 100, 120), (160, 185, 210)))
+    r = separar(p, 9.5, set())
+    assert textos(r).count(FRASE) == 13

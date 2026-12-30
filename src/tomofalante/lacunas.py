@@ -17,6 +17,8 @@ LEGENDA = re.compile(r"(Figura|Fig\.|Tabela|Quadro)\s+([A-Z]?\d+(?:[.\-–]\d+)*
 PROMPT = re.compile(r"(?:\[?[\w.-]+@[\w.-]+[^#$]{0,40}[#$]|[#$])\s+\S")
 # em letra miúda, denuncia programa ou arquivo de configuração: #!/bin/sh, rede={, }, nome="valor"
 SINTAXE = re.compile(r"#!/|.*\{$|\}$|(?=.*[-=(\d])[ -~]+;$|[A-Za-z_][\w.-]{2,}=\S+$")
+# nome_com_sublinhado = valor não é conta em nenhum tamanho de letra
+AJUSTE = re.compile(r"[A-Za-z]\w*_\w+ ?= ?\S")
 NUMERO = re.compile(r"\((\d+[.\-]\d+)\)\s*$")
 OPERADOR = re.compile(r"[=≡≤≥≠≈∑∏∫√×÷±∈]")
 PALAVRA = re.compile(r"[^\W\d_]{4,}")
@@ -70,6 +72,7 @@ def separar(pagina: Pagina, corpo: float, ignorar: set[str]) -> list[Linha | Lac
     miudas = {n for n in livres if pagina.linhas[n].tamanho <= MIUDA * corpo}
     grupos: list[_Grupo] = []
     grupos += _com_legenda(pagina, corpo, livres, legendas, ignorar)
+    grupos += _grades(pagina, livres, legendas, ignorar)
     grupos += _figuras(pagina, livres, [g.caixa for g in grupos], ignorar)
     grupos += _codigos(pagina, livres, miudas)
     grupos += _tabelas(pagina, livres, legendas)
@@ -236,7 +239,7 @@ def _corridas(livres: set[int], serve) -> list[list[int]]:
 
 def _codigos(pagina: Pagina, livres: set[int], miudas: set[int]) -> list[_Grupo]:
     linhas, grupos = pagina.linhas, []
-    codigo = {k for k in livres if linhas[k].fixa or PROMPT.match(linhas[k].texto) or (k in miudas and SINTAXE.match(linhas[k].texto))}
+    codigo = {k for k in livres if linhas[k].fixa or PROMPT.match(linhas[k].texto) or AJUSTE.match(linhas[k].texto) or (k in miudas and SINTAXE.match(linhas[k].texto))}
     inicio = 0  # letra miúda no alto da página: o código veio da página anterior
     while inicio in miudas & livres and len(linhas[inicio].trechos) < 2:
         inicio += 1
@@ -262,6 +265,30 @@ def _no_meio_da_frase(linhas: list[Linha], k: int) -> bool:
 
 # Tabela
 
+def _tabela(caixa: Caixa, linhas: list[int], legendas: dict[int, re.Match]) -> _Grupo:
+    vizinha = next((n for n in (linhas[0] - 1, linhas[0] - 2, linhas[-1] + 1) if n in legendas and _tipo(legendas[n]) == "tabela"), None)
+    return _Grupo("tabela", caixa, linhas[0], legendas[vizinha].group(2) if vizinha is not None else None, vizinha is not None)
+
+
+def _grades(pagina: Pagina, livres: set[int], legendas: dict[int, re.Match], ignorar: set[str]) -> list[_Grupo]:
+    """Riscos que formam pelo menos duas colunas e duas fileiras. Moldura de uma coluna é destaque, e se lê."""
+    grupos = []
+    riscos = [d for d in pagina.desenhos if not d.imagem and d.marca not in ignorar and min(d.caixa.largura, d.caixa.altura) <= 3]
+    for caixa in _manchas(riscos, 2):
+        em_pe, deitados = Counter(), Counter()  # quanto risco há em cada coluna e em cada fileira
+        for risco in (d.caixa for d in riscos if caixa.cortar(d.caixa) == d.caixa):
+            em_pe[round(risco.x0 / 4)] += risco.altura if risco.altura > 3 else 0
+            deitados[round(risco.y0 / 4)] += risco.largura if risco.largura > 3 else 0
+        # o risco atravessa boa parte da tabela; na página com moldura, a grade de dentro não atravessa
+        colunas = [c for c, tamanho in em_pe.items() if tamanho >= caixa.altura / 2]
+        fileiras = [f for f, tamanho in deitados.items() if tamanho >= caixa.largura / 2]
+        dentro = sorted(k for k in livres if _dentro(pagina.linhas[k], caixa))
+        if len(colunas) >= 3 and len(fileiras) >= 3 and dentro:
+            livres -= set(dentro)
+            grupos.append(_tabela(caixa, dentro, legendas))
+    return grupos
+
+
 def _tabelas(pagina: Pagina, livres: set[int], legendas: dict[int, re.Match]) -> list[_Grupo]:
     linhas, grupos = pagina.linhas, []
     linha_de_tabela = lambda k: len(linhas[k].trechos) >= 2 and not NUMERO.search(linhas[k].texto)
@@ -281,9 +308,7 @@ def _tabelas(pagina: Pagina, livres: set[int], legendas: dict[int, re.Match]) ->
         if sum(linha_de_tabela(k) for k in corrida) < 3:
             continue
         livres -= set(corrida)
-        vizinha = next((n for n in (corrida[0] - 1, corrida[0] - 2, corrida[-1] + 1) if n in legendas and _tipo(legendas[n]) == "tabela"), None)
-        grupos.append(_Grupo("tabela", _unir([linhas[k].caixa for k in corrida]), corrida[0],
-                             legendas[vizinha].group(2) if vizinha is not None else None, vizinha is not None))
+        grupos.append(_tabela(_unir([linhas[k].caixa for k in corrida]), corrida, legendas))
     return grupos
 
 
