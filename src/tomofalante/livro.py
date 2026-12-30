@@ -1,10 +1,14 @@
 """A sequência completa: do PDF à pasta de áudios, lembrando o que já foi feito."""
+import errno
 import hashlib
 import json
+import os
 import re
+import shutil
 import unicodedata
 from collections import Counter
 from collections.abc import Iterable
+from contextlib import suppress
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Protocol
@@ -22,6 +26,7 @@ from .voz import FalhaNaVoz, Faixa, gerar
 
 VOZ = "pt_BR-faber-medium"
 RITMO = 1.0
+SAIDA = Path("~/Músicas/TomoFalante")
 PARA_OCR = (TipoPagina.ESCANEADA, TipoPagina.QUEBRADA)
 
 
@@ -30,6 +35,10 @@ FORA = ""
 
 class LivroDiferente(Exception):
     """A pasta de saída já pertence a outro PDF."""
+
+
+class DestinoRecusado(Exception):
+    """A pasta do livro não pôde ir para onde a pessoa pediu."""
 
 
 class Cancelado(Exception):
@@ -44,7 +53,7 @@ class FaltaDependencia(Exception):
 
 @dataclass(frozen=True)
 class Opcoes:
-    saida: Path
+    saida: Path | None  # None: onde este livro já está, ou a última escolha, ou a padrão
     voz: str | None  # None: a última usada neste livro, ou a padrão
     ritmo: float | None
     so_roteiro: bool = False
@@ -62,7 +71,7 @@ class Resumo:
 
 
 class Tela(Protocol):
-    def capitulos(self, lista: list[Capitulo], arquivo: Path, total: int) -> list[Capitulo] | None: ...
+    def capitulos(self, lista: list[Capitulo], pasta: "Pasta", total: int) -> list[Capitulo] | None: ...
     def confirmar(self, pergunta: str) -> bool: ...
     def andamento(self, etapa: str, feito: int, total: int) -> None: ...
 
@@ -91,11 +100,7 @@ class Pasta:
     """Os arquivos de um livro e o que a ferramenta lembra dele."""
 
     def __init__(self, raiz: Path):
-        self.raiz = raiz
-        self.roteiros = raiz / "roteiro"
-        self.lista = self.roteiros / "capitulos.txt"
-        self._estado = self.roteiros / ".estado.json"
-        self._lacunas = self.roteiros / "lacunas.json"
+        self._ficar_em(raiz)
         # pdf: marca do arquivo; lista: os capítulos dos roteiros; roteiros: nome -> marca do texto gerado;
         # bases: a mesma marca, sem as descrições; audios: nome -> marca e segundos; voz e ritmo: os últimos usados
         self.estado: dict = {"pdf": None, "lista": None, "roteiros": {}, "bases": {}, "audios": {}, "voz": None, "ritmo": None}
@@ -104,6 +109,31 @@ class Pasta:
                 self.estado |= json.loads(self._estado.read_text(encoding="utf-8"))
             except ValueError:
                 pass  # estragado: tudo o que está na pasta passa a contar como editado
+
+    def _ficar_em(self, raiz: Path) -> None:
+        self.raiz = raiz
+        self.roteiros = raiz / "roteiro"
+        self.lista = self.roteiros / "capitulos.txt"
+        self._estado = self.roteiros / ".estado.json"
+        self._lacunas = self.roteiros / "lacunas.json"
+
+    def mover(self, saida: Path) -> None:
+        """Leva tudo o que já existe do livro para dentro de outra pasta, e lembra a escolha."""
+        antes, saida = self.raiz, saida.expanduser().absolute()
+        depois = saida / antes.name
+        if depois != antes:
+            if depois.exists():
+                raise DestinoRecusado(f"já existe {depois}")
+            try:
+                saida.mkdir(parents=True, exist_ok=True)
+                _mudar(antes, depois)
+            except (OSError, shutil.Error) as erro:
+                raise DestinoRecusado(getattr(erro, "strerror", None) or str(erro)) from erro
+            self._ficar_em(depois)
+            if antes.parent == SAIDA.expanduser():
+                with suppress(OSError):  # só sai se estiver vazia
+                    antes.parent.rmdir()
+        lembrar(self.estado["pdf"], saida, escolhida=True)
 
     def salvar(self) -> None:
         escrever(self._estado, json.dumps(self.estado, ensure_ascii=False, indent=1))
@@ -141,10 +171,64 @@ class Pasta:
         escrever(self._lacunas, json.dumps(dados, ensure_ascii=False, indent=1))
 
 
-def pasta_do_livro(pdf: Path, saida: Path) -> Pasta:
-    pasta = Pasta(saida.expanduser() / nome_de_arquivo(pdf.stem))
+def _mudar(antes: Path, depois: Path) -> None:
+    if depois.is_relative_to(antes):
+        raise OSError(22, "a pasta nova fica dentro da pasta do próprio livro")
+    try:
+        os.rename(antes, depois)
+        return
+    except OSError as erro:
+        if erro.errno != errno.EXDEV:
+            raise
+    copia = depois.with_name(f".{depois.name}.parcial")  # outro disco: copia tudo antes de apagar
+    shutil.rmtree(copia, ignore_errors=True)
+    try:
+        shutil.copytree(antes, copia)
+        os.rename(copia, depois)
+    except BaseException:
+        shutil.rmtree(copia, ignore_errors=True)
+        raise
+    shutil.rmtree(antes, ignore_errors=True)
+
+
+def arquivo_de_lembranca() -> Path:
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "tomofalante" / "pastas.json"
+
+
+def _lembrancas() -> dict:
+    """A última pasta escolhida e a de cada livro. O livro é guardado pela marca do arquivo, não pelo nome."""
+    try:
+        dados = json.loads(arquivo_de_lembranca().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        dados = None
+    dados = dados if isinstance(dados, dict) else {}
+    ultima, livros = dados.get("saida"), dados.get("livros")
+    return {"saida": ultima if isinstance(ultima, str) else None,
+            "livros": {k: v for k, v in livros.items() if isinstance(v, str)} if isinstance(livros, dict) else {}}
+
+
+def lembrar(marca: str, saida: Path, escolhida: bool) -> None:
+    antes = _lembrancas()
+    dados = {"saida": str(saida) if escolhida else antes["saida"], "livros": antes["livros"] | {marca: str(saida)}}
+    if dados != antes:
+        with suppress(OSError):  # sem lembrar, a ferramenta funciona do mesmo jeito
+            arquivo_de_lembranca().parent.mkdir(parents=True, exist_ok=True)
+            escrever(arquivo_de_lembranca(), json.dumps(dados, ensure_ascii=False, indent=1))
+
+
+def _onde(marca: str, nome: str) -> Path:
+    dados = _lembrancas()
+    dele = dados["livros"].get(marca)
+    if dele and (Path(dele) / nome).is_dir():
+        return Path(dele)
+    return Path(dados["saida"]) if dados["saida"] else SAIDA
+
+
+def pasta_do_livro(pdf: Path, saida: Path | None) -> Pasta:
     with pdf.open("rb") as arquivo:
         marca = hashlib.file_digest(arquivo, "sha256").hexdigest()
+    nome = nome_de_arquivo(pdf.stem)
+    pasta = Pasta((saida or _onde(marca, nome)).expanduser().absolute() / nome)
     if pasta.estado["pdf"] not in (None, marca):
         raise LivroDiferente(f"a pasta {pasta.raiz} já é de outro PDF com o mesmo nome; mude o nome do arquivo ou use --saida")
     pasta.estado["pdf"] = marca
@@ -162,6 +246,7 @@ def processar(pdf: Path, opcoes: Opcoes, tela: Tela) -> Resumo:
     with Documento(pdf) as doc:
         pasta = pasta_do_livro(pdf, opcoes.saida)
         opcoes = com_voz(opcoes, pasta)
+        lembrar(pasta.estado["pdf"], pasta.raiz.parent, escolhida=opcoes.saida is not None)
         if not opcoes.so_roteiro:
             exigir(conferir(opcoes.voz, com_ocr=False))
         paginas = None
@@ -178,7 +263,7 @@ def processar(pdf: Path, opcoes: Opcoes, tela: Tela) -> Resumo:
             capitulos.gravar(lista, pasta.lista)
             lista = capitulos.ler(pasta.lista, doc.total)  # o título pode mudar um pouco para caber no arquivo
             pasta.salvar()
-        lista = tela.capitulos(lista, pasta.lista, doc.total)
+        lista = tela.capitulos(lista, pasta, doc.total)
         if lista is None:
             raise Cancelado("nada foi gerado")
         if pasta.estado["lista"] != _lista_em_json(lista) or any(not pasta.roteiro(n).exists() for n, _ in nomear(lista)):

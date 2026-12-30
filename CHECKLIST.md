@@ -1,6 +1,6 @@
 # Checklist
 
-**Feito:** 12 de 12 · **Agora:** plano 1 concluído · **Conferido em:** 2026-12-30
+**Feito:** 13 de 13 · **Agora:** plano 1 concluído · **Conferido em:** 2026-12-30
 
 ## Plano 1: [TomoFalante, etapa 1](docs/superpowers/plans/2026-12-30-tomofalante-etapa1.md)
 
@@ -16,3 +16,4 @@
 - [x] 10. O comando completo
 - [x] 11. Descrever à mão
 - [x] 12. Conferência com os quatro livros
+- [x] 13. Escolher e lembrar a pasta

@@ -569,6 +569,16 @@ def test_so_o_capitulo_alterado_ganha_audio_novo(livro_com_3_lacunas, gerar_fals
 - [x] **Step 6:** medir todas as linhas da tabela "Métricas" do documento, inclusive um capítulo gerado sem rede (`unshare -rn`).
 - [x] **Step 7:** registrar em `docs/conferencia-etapa1.md` cada métrica com meta e resultado, o que foi testado e os limites que ficaram, sem trechos dos livros. Commit.
 
+### Task 13: Escolher e lembrar a pasta
+
+Pedida pelo Euriandes depois da primeira entrega.
+
+**Files:** Modify `src/tomofalante/livro.py`, `src/tomofalante/cli.py`, `README.md` e o documento; Test `tests/test_destino.py`
+
+- [x] **Step 1:** testes que falham: trocar na tela, lembrar, cada livro na sua pasta, levar um livro pronto, mudar de disco, disco cheio, destino ocupado e lembrança estragada.
+- [x] **Step 2:** implementar `[p]`, `Pasta.mover` e a lembrança em `~/.config/tomofalante/pastas.json`. Ver passar.
+- [x] **Step 3:** de verdade, no terminal: trocar para outro disco e rodar de novo sem `--saida`.
+
 ## Precisa do Euriandes
 
 - Na Tarefa 12: ouvir os trechos.

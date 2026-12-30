@@ -6,11 +6,17 @@ from tomofalante.livro import Opcoes, processar
 FRASE = "Este é um texto comum que fala de uma rede e do que ela faz para o usuário."
 
 
+@pytest.fixture(autouse=True)
+def configuracao_separada(tmp_path, monkeypatch):
+    """Os testes não mexem nas escolhas de quem usa a ferramenta."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+
+
 class TelaFalsa:
     def __init__(self, editar=None, resposta=True):
         self.editar, self.resposta, self.perguntas = editar, resposta, []
 
-    def capitulos(self, lista, arquivo, total):
+    def capitulos(self, lista, pasta, total):
         return self.editar(lista) if self.editar else lista
 
     def confirmar(self, pergunta):

@@ -13,7 +13,7 @@ from . import capitulos
 from .capitulos import Capitulo, ListaInvalida
 from .dependencias import Dependencia, conferir
 from .descrever import Acao, Pedido, Resposta, percorrer
-from .livro import VOZ, Cancelado, FaltaDependencia, LivroDiferente, Opcoes, Resumo, com_voz, exigir, gerar_audios, pasta_do_livro, processar
+from .livro import SAIDA, VOZ, Cancelado, DestinoRecusado, FaltaDependencia, LivroDiferente, Opcoes, Pasta, Resumo, com_voz, exigir, gerar_audios, pasta_do_livro, processar
 from .ocr import FalhaNoOcr, LeituraRuim
 from .pdf import Documento, PaginaDanificada, PdfRecusado
 
@@ -27,7 +27,7 @@ class Terminal:
         self.sim = sim
         self.vivo = sys.stdout.isatty()
 
-    def capitulos(self, lista: list[Capitulo], arquivo: Path, total: int) -> list[Capitulo] | None:
+    def capitulos(self, lista: list[Capitulo], pasta: Pasta, total: int) -> list[Capitulo] | None:
         while True:
             marcados = sum(c.incluir for c in lista)
             print(f"\n{total} páginas. {_quantos(marcados, 'capítulo', 'capítulos')} para gerar:\n")
@@ -37,17 +37,20 @@ class Terminal:
                 print(f"  {n if c.incluir else '-':>3}  {c.titulo[:60]:<60}  pág. {c.pagina}")
             if marcados < len(lista):
                 print("\n  Os marcados com - ficam de fora. Edite a lista para incluir.")
+            print(f"\nPasta: {pasta.raiz}")
             if self.sim:
                 return lista
-            resposta = self._perguntar("\n[Enter] gerar   [e] editar a lista   [q] sair\n> ")
+            resposta = self._perguntar("\n[Enter] gerar   [e] editar a lista   [p] trocar a pasta   [q] sair\n> ")
             if resposta in ("q", None):
                 return None
             if resposta == "":
                 return lista
+            if resposta == "p":
+                self._trocar_pasta(pasta)
             if resposta == "e":
-                abrir_editor(arquivo)
+                abrir_editor(pasta.lista)
                 try:
-                    lista = capitulos.ler(arquivo, total)
+                    lista = capitulos.ler(pasta.lista, total)
                 except ListaInvalida as erro:
                     print(f"\nA lista tem um erro, na {erro}." if str(erro).startswith("linha") else f"\nA lista tem um erro: {erro}.")
                     print("Escolha [e] para corrigir. Abaixo, a última lista válida.")
@@ -63,6 +66,18 @@ class Terminal:
             print(f"\r{etapa}: {feito} de {total}\033[K", end="\n" if feito == total else "", flush=True)
         elif feito == total:
             print(f"{etapa}: {total}")
+
+    def _trocar_pasta(self, pasta: Pasta) -> None:
+        try:
+            nova = input(f"\nOnde criar a pasta \"{pasta.raiz.name}\"? [Enter] deixa como está\n> ").strip().strip("'\"")
+        except EOFError:
+            return
+        if not nova:
+            return
+        try:
+            pasta.mover(Path(nova))
+        except DestinoRecusado as erro:
+            print(f"Não mudei a pasta: {erro}.")
 
     def _perguntar(self, pergunta: str) -> str | None:
         try:
@@ -181,7 +196,7 @@ def _opcoes(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("pdf", nargs="?", type=Path, help="o livro")
     parser.add_argument("--voz", help=f"voz do Piper (padrão: a última usada no livro, ou {VOZ})")
     parser.add_argument("--ritmo", type=_ritmo, help="menor fala mais rápido: 0.8 é 25%% mais rápido (padrão: o último usado no livro, ou 1.0)")
-    parser.add_argument("--saida", type=Path, default=Path("~/Músicas/TomoFalante"), help="onde criar a pasta do livro (padrão: ~/Músicas/TomoFalante)")
+    parser.add_argument("--saida", type=Path, help=f"onde criar a pasta do livro (padrão: a última escolhida, ou {SAIDA})")
     parser.add_argument("--so-roteiro", action="store_true", help="escreve os roteiros e para antes do áudio")
     parser.add_argument("--descrever", action="store_true", help="mostra cada figura, equação, tabela ou código e pergunta o que a voz deve dizer")
     parser.add_argument("--sim", action="store_true", help="aceita a lista de capítulos sem perguntar")
@@ -195,9 +210,10 @@ def _opcoes(argv: list[str] | None) -> argparse.Namespace:
 def descrever(pdf: Path, opcoes: Opcoes, tela: Terminal) -> Resumo | None:
     """Percorre as lacunas. Devolve o resumo só se o áudio foi refeito."""
     with Documento(pdf) as doc:
-        if pasta_do_livro(pdf, opcoes.saida).estado["lista"] is None:
-            processar(pdf, replace(opcoes, so_roteiro=True), tela)
         pasta = pasta_do_livro(pdf, opcoes.saida)
+        if pasta.estado["lista"] is None:
+            resumo = processar(pdf, replace(opcoes, so_roteiro=True), tela)
+            pasta = pasta_do_livro(pdf, resumo.pasta.parent)  # a pessoa pode ter trocado a pasta
         with tempfile.TemporaryDirectory(prefix="tomofalante-") as temporaria:
             pessoa = Pessoa(Path(temporaria))
             mudou = percorrer(pasta, doc, pessoa)
