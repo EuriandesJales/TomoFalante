@@ -50,7 +50,7 @@ em `~/Músicas/TomoFalante/<livro>/`: um MP3 por capítulo, a playlist e a pasta
 | `--sim` | Aceita a lista de capítulos sem perguntar |
 | `--dependencias` | Confere os programas necessários |
 
-Use sempre as mesmas opções de voz e ritmo no mesmo livro: mudar uma delas refaz todos os capítulos.
+A voz e o ritmo ficam lembrados em cada livro. Mudar um deles refaz todos os capítulos.
 
 Um livro de 23 horas leva cerca de 2 horas para ficar pronto e ocupa uns 650 MB. Os limites conhecidos estão em
 [docs/conferencia-etapa1.md](docs/conferencia-etapa1.md).

@@ -28,10 +28,10 @@ def tirar_margens(paginas: list[Pagina]) -> None:
     """Tira cabeçalho, rodapé e número de página."""
     vezes: Counter[str] = Counter()
     for pagina in paginas:
-        vezes.update({_molde(l) for l in pagina.linhas if _na_margem(l, pagina)})
+        vezes.update({molde(l) for l in pagina.linhas if _na_margem(l, pagina)})
     for pagina in paginas:
         pagina.linhas = [l for l in pagina.linhas if not (
-            _na_margem(l, pagina) and (vezes[_molde(l)] >= REPETE or re.fullmatch(r"\W*(\d+|[ivxlc]+)\W*", l.texto, re.I)))]
+            _na_margem(l, pagina) and (vezes[molde(l)] >= REPETE or re.fullmatch(r"\W*(\d+|[ivxlc]+)\W*", l.texto, re.I)))]
 
 
 def _na_margem(linha: Linha, pagina: Pagina) -> bool:
@@ -39,7 +39,7 @@ def _na_margem(linha: Linha, pagina: Pagina) -> bool:
     return meio < MARGEM * pagina.altura or meio > (1 - MARGEM) * pagina.altura
 
 
-def _molde(linha: Linha) -> str:
+def molde(linha: Linha) -> str:
     return re.sub(r"\d+", "#", re.sub(r"\s", "", linha.texto.lower()))
 
 

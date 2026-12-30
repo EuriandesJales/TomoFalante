@@ -3,6 +3,9 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 
+TORTO = "torto"  # começo da marca de um desenho que é, na verdade, letra escrita de lado
+
+
 class TipoPagina(Enum):
     TEXTO = "com texto"
     ESCANEADA = "escaneada"

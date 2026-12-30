@@ -8,7 +8,8 @@ from .capitulos import Capitulo
 from .lacunas import Lacuna
 from .livro import Pasta, nomear
 from .modelo import Caixa
-from .pdf import Documento
+from .ocr import LADO_MAIOR
+from .pdf import Documento, PaginaDanificada
 from .roteiro import FALTA, conferir_lacunas
 
 FOLGA = 6   # pontos em volta do recorte
@@ -31,7 +32,7 @@ class Resposta:
 @dataclass(frozen=True)
 class Pedido:
     lacuna: Lacuna
-    imagem: bytes  # PNG
+    imagem: bytes | None  # PNG; None se a página está danificada
     capitulo: str
     antes: str     # o parágrafo anterior, para dar contexto
     legenda: str | None
@@ -49,10 +50,13 @@ def percorrer(pasta: Pasta, doc: Documento, descritor: Descritor) -> set[int]:
     """Pergunta por cada lacuna aberta e grava a cada resposta. Devolve os capítulos alterados."""
     lacunas, fila, mudou = pasta.lacunas(), [], set()
     for n, (nome, cap) in enumerate(nomear([Capitulo(**c) for c in pasta.estado["lista"]]), 1):
-        conferir_lacunas(_ler(pasta, nome), lacunas.get(nome, []))
+        conferir_lacunas(pasta.texto(nome), lacunas.get(nome, []))
         fila += [(n, nome, cap, l) for l in lacunas.get(nome, []) if _aberta(l, descritor)]
     for posicao, (n, nome, cap, lacuna) in enumerate(fila, 1):
-        antes, legenda = _em_volta(_ler(pasta, nome), lacuna)
+        roteiro = pasta.texto(nome)
+        if f"[FALTA {lacuna.rotulo}]" not in map(str.strip, roteiro.splitlines()):
+            continue  # a pessoa mexeu no arquivo enquanto descrevia outra
+        antes, legenda = _em_volta(roteiro, lacuna)
         pedido = Pedido(lacuna, _recorte(doc, lacuna), cap.titulo, antes, legenda, posicao, len(fila))
         resposta = descritor.descrever(pedido)
         while resposta.acao is Acao.DESCREVER and not _serve(resposta.texto):
@@ -78,15 +82,13 @@ def _serve(texto: str) -> bool:
     return bool(texto.strip()) and not texto.strip().startswith("[FALTA")
 
 
-def _ler(pasta: Pasta, nome: str) -> str:
-    return pasta.roteiro(nome).read_text(encoding="utf-8")
-
-
-def _recorte(doc: Documento, lacuna: Lacuna) -> bytes:
-    if lacuna.suposta:  # sem saber onde está, mostra a página toda
-        return doc.imagem(lacuna.pagina, DPI, Caixa(0, 0, 1e6, 1e6))
-    c = lacuna.caixa
-    return doc.imagem(lacuna.pagina, DPI, Caixa(c.x0 - FOLGA, c.y0 - FOLGA, c.x1 + FOLGA, c.y1 + FOLGA))
+def _recorte(doc: Documento, lacuna: Lacuna) -> bytes | None:
+    c = Caixa(0, 0, 1e6, 1e6) if lacuna.suposta else lacuna.caixa  # sem saber onde está, mostra a página toda
+    dpi = DPI if lacuna.suposta else min(DPI, int(LADO_MAIOR * 72 / max(c.largura, c.altura, 1)))
+    try:
+        return doc.imagem(lacuna.pagina, dpi, Caixa(c.x0 - FOLGA, c.y0 - FOLGA, c.x1 + FOLGA, c.y1 + FOLGA))
+    except PaginaDanificada:
+        return None
 
 
 def _em_volta(roteiro: str, lacuna: Lacuna) -> tuple[str, str | None]:
@@ -104,7 +106,7 @@ def _em_volta(roteiro: str, lacuna: Lacuna) -> tuple[str, str | None]:
 def _trocar(pasta: Pasta, nome: str, lacuna: Lacuna) -> None:
     editado = pasta.editado(nome)
     marca = pasta.estado["roteiros"].get(nome)
-    linhas = [lacuna.descricao if l.strip() == f"[FALTA {lacuna.rotulo}]" else l for l in _ler(pasta, nome).split("\n")]
+    linhas = [lacuna.descricao if l.strip() == f"[FALTA {lacuna.rotulo}]" else l for l in pasta.texto(nome).split("\n")]
     pasta.gravar_roteiro(nome, "\n".join(linhas))
     if editado:  # o que a pessoa mudou no arquivo continua protegido
         pasta.estado["roteiros"][nome] = marca

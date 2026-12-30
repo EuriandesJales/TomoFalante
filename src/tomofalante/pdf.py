@@ -2,6 +2,7 @@
 import ctypes
 import re
 import struct
+import unicodedata
 import zlib
 from collections import Counter
 from dataclasses import dataclass
@@ -10,12 +11,16 @@ from pathlib import Path
 import pypdfium2 as pdfium
 import pypdfium2.raw as c
 
-from .modelo import Caixa, Desenho, ItemSumario, Linha, Pagina, Trecho
+from .modelo import TORTO, Caixa, Desenho, ItemSumario, Linha, Pagina, Trecho
 
 FIXA = re.compile(r"Courier|Mono|Consolas|Menlo|Typewriter", re.I)
 SIMBOLO = re.compile(r"Symbol|Math|CMSY|CMMI|CMEX|WWDOC", re.I)
 HIFEN = "\x02\ufffe\xad"  # como o PDFium entrega o hífen no fim da linha
 ESPACO_GRANDE = 2.0  # em tamanhos de letra
+
+
+class PaginaDanificada(Exception):
+    """O PDFium não abre esta página, mas as outras podem estar boas."""
 
 
 class PdfRecusado(Exception):
@@ -54,9 +59,15 @@ class Documento:
     def __exit__(self, *_) -> None:
         self._pdf.close()
 
+    def _abrir(self, numero: int) -> pdfium.PdfPage:
+        try:
+            return self._pdf[numero - 1]
+        except pdfium.PdfiumError as erro:
+            raise PaginaDanificada(f"a página {numero} está danificada") from erro
+
     def pagina(self, numero: int) -> Pagina:
         """As linhas e os desenhos de uma página. A primeira é a 1."""
-        page = self._pdf[numero - 1]
+        page = self._abrir(numero)
         try:
             largura, altura = page.get_size()
             resultado = Pagina(numero, largura, altura)
@@ -68,10 +79,10 @@ class Documento:
                 letras, tortas = _letras(texto, esquerda, topo, resultado.caixa)
             finally:
                 texto.close()
-            if tortas > len(letras):
+            if len(tortas) > len(letras):
                 return _so_imagem(resultado)
             resultado.linhas = _linhas(letras)
-            resultado.desenhos = _desenhos(page, esquerda, topo, resultado.caixa)
+            resultado.desenhos = _desenhos(page, esquerda, topo, resultado.caixa) + [Desenho(caixa, True, f"{TORTO}-{numero}") for caixa in tortas]
             return resultado
         finally:
             page.close()
@@ -82,7 +93,7 @@ class Documento:
 
     def foto(self, numero: int, dpi: int, recorte: Caixa | None = None) -> tuple[bytes, "Amostra | None"]:
         """O PNG e, da página inteira, uma versão pequena para medir a tinta."""
-        page = self._pdf[numero - 1]
+        page = self._abrir(numero)
         try:
             largura, altura = page.get_size()
             margens = (0, 0, 0, 0)
@@ -113,12 +124,17 @@ def _so_imagem(pagina: Pagina) -> Pagina:
     return pagina
 
 
-def _letras(texto, esquerda: float, topo: float, folha: Caixa) -> tuple[list[_Letra], int]:
-    letras, tortas, espaco, palpite = [], 0, False, False
+def _letras(texto, esquerda: float, topo: float, folha: Caixa) -> tuple[list[_Letra], list[Caixa]]:
+    letras, tortas, espaco, palpite, metade = [], [], False, False, 0
     nome, opcoes, matriz, ret = ctypes.create_string_buffer(256), ctypes.c_int(), c.FS_MATRIX(), c.FS_RECTF()
-    for i in range(texto.count_chars()):
+    total = texto.count_chars()
+    for i in range(total):
         codigo = c.FPDFText_GetUnicode(texto, i)
-        letra = chr(codigo) if 0 < codigo < 0x110000 else ""
+        if 0xD800 <= codigo < 0xDC00:  # letra matemática vem em duas metades
+            metade = codigo
+            if i + 1 < total and 0xDC00 <= c.FPDFText_GetUnicode(texto, i + 1) < 0xE000:
+                continue
+        letra, metade = _caractere(codigo, metade), 0
         if letra and letra in HIFEN:
             letra = "-"
         if not letra or letra.isspace():
@@ -129,13 +145,14 @@ def _letras(texto, esquerda: float, topo: float, folha: Caixa) -> tuple[list[_Le
             continue
         if c.FPDFText_IsGenerated(texto, i) == 1 and letra != "-":
             continue
-        if abs((c.FPDFText_GetCharAngle(texto, i) + 0.1) % 6.2832) > 0.2:
-            tortas += 1
-            continue
         if not c.FPDFText_GetLooseCharBox(texto, i, ret):
             continue
+        torta = abs((c.FPDFText_GetCharAngle(texto, i) + 0.1) % 6.2832) > 0.2
         caixa = Caixa(ret.left - esquerda, topo - ret.top, ret.right - esquerda, topo - ret.bottom)
         if caixa.cortar(folha).area <= 0:
+            continue
+        if torta:
+            tortas.append(caixa)
             continue
         c.FPDFText_GetFontInfo(texto, i, nome, 256, opcoes)
         fonte = nome.value.decode("utf-8", "replace")
@@ -144,6 +161,15 @@ def _letras(texto, esquerda: float, topo: float, folha: Caixa) -> tuple[list[_Le
                              bool(opcoes.value & 1) or bool(FIXA.search(fonte)), bool(SIMBOLO.search(fonte)), i, espaco, palpite))
         espaco = palpite = False
     return letras, tortas
+
+
+def _caractere(codigo: int, metade: int) -> str:
+    if 0xDC00 <= codigo < 0xE000 and metade:
+        codigo = 0x10000 + (metade - 0xD800) * 0x400 + codigo - 0xDC00
+    if 0xD800 <= codigo < 0xE000:
+        return "\ufffd"
+    letra = chr(codigo) if 0 < codigo < 0x110000 else ""
+    return unicodedata.normalize("NFKC", letra) if 0x1D400 <= codigo < 0x1D800 else letra  # 𝑥 é um x para a voz
 
 
 def _linhas(letras: list[_Letra]) -> list[Linha]:

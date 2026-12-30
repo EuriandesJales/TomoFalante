@@ -4,13 +4,16 @@ import unicodedata
 from collections import Counter
 from dataclasses import dataclass, replace
 
-from .modelo import Caixa, Desenho, Linha, Pagina, TipoPagina
+from .modelo import TORTO, Caixa, Desenho, Linha, Pagina, TipoPagina
 
 FIGURA_MINIMA = 0.03   # parte da página
+DE_LADO_MINIMO = 0.01   # texto escrito de lado; um carimbo na beirada é menor
 COM_LEGENDA = 0.008    # com legenda, até uma imagem pequena é figura
 FUNDO = 0.70           # imagem maior que isto, com texto por cima, é o fundo da página
 REPETIDA = 5           # páginas com a mesma imagem: logotipo ou enfeite
 MIUDA = 0.8            # letra menor que isto, perto de um comando, é a saída dele
+ENTRE_LINHAS = 14.0     # pontos entre duas linhas de texto escrito de lado
+RISCOS_DE_GRAFICO = 8
 PERTO = 36.0           # pontos entre a legenda e a figura, umas 3 linhas
 
 LEGENDA = re.compile(r"(Figura|Fig\.|Tabela|Quadro)\s+([A-Z]?\d+(?:[.\-–]\d+)*)\s*[.:–—-]*\s*(.?)", re.I)
@@ -65,7 +68,7 @@ def ignorar_letra_fixa(paginas: list[Pagina]) -> None:
 def separar(pagina: Pagina, corpo: float, ignorar: set[str]) -> list[Linha | Lacuna]:
     if pagina.tipo is TipoPagina.ILEGIVEL:
         return [Lacuna(f"página {pagina.numero}", "página", pagina.numero, pagina.caixa)]
-    if pagina.tipo is TipoPagina.ILUSTRACAO:
+    if pagina.tipo is TipoPagina.ILUSTRACAO and not pagina.linhas:
         return _rotular(pagina, [_Grupo("figura", _unir([d.caixa for d in pagina.desenhos]), 0)], set())
     legendas = {n: m for n, l in enumerate(pagina.linhas) if (m := _legenda(l, corpo))}
     livres = set(range(len(pagina.linhas))) - set(legendas)
@@ -78,6 +81,9 @@ def separar(pagina: Pagina, corpo: float, ignorar: set[str]) -> list[Linha | Lac
     grupos += _tabelas(pagina, livres, legendas)
     grupos += _equacoes(pagina, livres)
     grupos += _legendas_sozinhas(pagina, legendas, grupos)
+    if pagina.tipo is TipoPagina.ILUSTRACAO and not grupos:
+        caixa = _unir([d.caixa for d in pagina.desenhos])
+        grupos.append(_Grupo("figura", caixa, next((k for k, l in enumerate(pagina.linhas) if l.caixa.y0 >= caixa.y0), len(pagina.linhas)) - 0.5))
     if pagina.falta_ler and not any(g.tipo in ("figura", "tabela") for g in grupos):
         grupos.append(_Grupo("figura", pagina.caixa, len(pagina.linhas)))
     return _rotular(pagina, grupos, livres | set(legendas))
@@ -151,6 +157,8 @@ def _com_legenda(pagina: Pagina, corpo: float, livres: set[int], legendas: dict[
             else:
                 y0, y1 = minha.y1 - 2, parede.y0 if parede and parede.y0 >= minha.y1 else pagina.altura
             meus = [c for c in desenhos if not ao_lado(c) and y0 - 6 <= (c.y0 + c.y1) / 2 <= y1 + 6 and c.y0 >= y0 - 20 and c.y1 <= y1 + 20]
+            if meus:
+                rotulos = _perto_do_desenho(rotulos, linhas, _unir(meus))
             partes = meus + [linhas[r].caixa for r in rotulos]
             if not partes:
                 continue
@@ -169,6 +177,16 @@ def _com_legenda(pagina: Pagina, corpo: float, livres: set[int], legendas: dict[
         desenhos = [c for c in desenhos if caixa.cortar(c).area < 0.5 * c.area or c.area == 0]
         grupos.append(_Grupo(tipo, caixa, n - 0.5 if acima else n + 0.5, legenda.group(2), True))
     return grupos
+
+
+def _perto_do_desenho(rotulos: list[int], linhas: list[Linha], caixa: Caixa) -> list[int]:
+    """Os rótulos ligados ao desenho, de um em um. Uma frase curta longe dele é texto."""
+    perto, faltam = [], list(rotulos)
+    while (proximo := next((r for r in faltam if _vao(linhas[r].caixa, caixa) <= PERTO), None)) is not None:
+        perto.append(proximo)
+        faltam.remove(proximo)
+        caixa = caixa.unir(linhas[proximo].caixa)
+    return perto
 
 
 def _texto_corrido(linhas: list[Linha], corpo: float) -> set[int]:
@@ -194,9 +212,11 @@ def _figuras(pagina: Pagina, livres: set[int], usadas: list[Caixa], ignorar: set
     folha, grupos = pagina.caixa.area, []
     com_texto = lambda c: _tem_frases([pagina.linhas[n] for n in livres if _dentro(pagina.linhas[n], c)])
     desenhos = [d for d in pagina.desenhos if d.imagem and d.marca not in ignorar and d.caixa.area < FUNDO * folha]
-    imagens = [c for c in _manchas(desenhos, 6) if c.area >= FIGURA_MINIMA * folha]
+    de_lado = _manchas([d for d in desenhos if d.marca.startswith(TORTO)], ENTRE_LINHAS)
+    imagens = _manchas([d for d in desenhos if not d.marca.startswith(TORTO)], 6) + _graficos(pagina)
+    imagens = [c for c in imagens if c.area >= FIGURA_MINIMA * folha] + [c for c in de_lado if c.area >= DE_LADO_MINIMO * folha]
     for caixa in imagens:
-        if any(u.cortar(caixa).area > 0.5 * caixa.area for u in usadas) or com_texto(caixa):
+        if any(u.cortar(caixa).area > 0.5 * caixa.area for u in [*usadas, *(g.caixa for g in grupos)]) or com_texto(caixa):
             continue
         dentro = {k for k in livres if _dentro(pagina.linhas[k], caixa)}
         livres -= dentro
@@ -212,6 +232,17 @@ def _figuras(pagina: Pagina, livres: set[int], usadas: list[Caixa], ignorar: set
         if not any(_vao(u, caixa) <= PERTO for u in usadas):  # se há figura ao lado, é rótulo dela
             grupos.append(_Grupo("figura", caixa, corrida[0]))
     return grupos
+
+
+def _graficos(pagina: Pagina) -> list[Caixa]:
+    """Desenho feito de muitos riscos. Fio, moldura e fundo de título têm poucos ou são finos."""
+    riscos = [d for d in pagina.desenhos if not d.imagem]
+    caixas = []
+    for m in _manchas(riscos, 6):
+        partes = sum(m.cortar(d.caixa) == d.caixa for d in riscos)
+        if partes >= RISCOS_DE_GRAFICO and min(m.largura, m.altura) >= 40 and m.area < FUNDO * pagina.caixa.area:
+            caixas.append(m)
+    return caixas
 
 
 def _tem_frases(linhas: list[Linha]) -> bool:

@@ -38,7 +38,10 @@ def do_sumario(itens: tuple[ItemSumario, ...]) -> list[Capitulo]:
     def descer(itens: tuple[ItemSumario, ...], parte: str | None) -> None:
         for item in itens:
             if not TITULO.match(item.titulo) and any(TITULO.match(f.titulo) for f in item.filhos):
+                primeiro = len(lista)
                 descer(item.filhos, item.titulo)
+                if item.pagina and len(lista) > primeiro and item.pagina < lista[primeiro].pagina:
+                    lista[primeiro] = replace(lista[primeiro], pagina=item.pagina)  # a abertura da parte vai junto
             elif item.pagina:
                 lista.append(Capitulo(item.pagina, item.titulo or f"Página {item.pagina}", parte))
             else:
@@ -92,6 +95,15 @@ def _titulo_inteiro(linhas: list[Linha], corpo: float) -> str:
     return " ".join(partes)
 
 
+def ler_texto(arquivo: Path) -> str:
+    """O que a pessoa salvou: alguns editores não usam UTF-8."""
+    dados = arquivo.read_bytes()
+    try:
+        return dados.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return dados.decode("cp1252", "replace")
+
+
 def gravar(lista: list[Capitulo], arquivo: Path) -> None:
     limpo = lambda texto: texto.replace("|", "/")
     linhas = [f"[{'x' if c.incluir else ' '}] {c.pagina} | {limpo(c.titulo)}" + (f" | {limpo(c.parte)}" if c.parte else "") for c in lista]
@@ -100,7 +112,7 @@ def gravar(lista: list[Capitulo], arquivo: Path) -> None:
 
 def ler(arquivo: Path, total: int) -> list[Capitulo]:
     lista = []
-    for numero, linha in enumerate(arquivo.read_text(encoding="utf-8").splitlines(), 1):
+    for numero, linha in enumerate(ler_texto(arquivo).splitlines(), 1):
         linha = linha.strip()
         if not linha or linha.startswith("#"):
             continue

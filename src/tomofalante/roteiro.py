@@ -68,8 +68,16 @@ def dividir(lista: list[Capitulo], folhas: list[Folha]) -> list[Pedaco]:
     inicios: list[tuple[int, int]] = []
     impressos: set[int] = set()  # os itens do título impresso, que já é falado
     depois = 0
+    trocados = _fora_de_ordem(lista, por_numero)
     for n, cap in enumerate(lista):
         itens = por_numero[cap.pagina].itens if cap.pagina in por_numero else []
+        if n in trocados:
+            de, ate = trocados[n]
+            impressos |= {id(i) for i in itens[de:ate]}
+            inicios.append((cap.pagina, de))
+            continue
+        if cap.parte:
+            impressos |= _titulo_depois_da_abertura(cap, folhas)
         divide = n > 0 and lista[n - 1].pagina == cap.pagina
         achado = _achar_titulo(itens, cap.titulo, depois if divide else 0)
         if not achado:
@@ -98,8 +106,31 @@ def dividir(lista: list[Capitulo], folhas: list[Folha]) -> list[Pedaco]:
 
 
 def _dono(inicios: list[tuple[int, int]], lugar: tuple[int, int]) -> int | None:
-    donos = [n for n, inicio in enumerate(inicios) if inicio <= lugar]
-    return donos[-1] if donos else None
+    donos = [(inicio, n) for n, inicio in enumerate(inicios) if inicio <= lugar]
+    return max(donos)[1] if donos else None
+
+
+def _fora_de_ordem(lista: list[Capitulo], por_numero: dict[int, Folha]) -> dict[int, tuple[int, int]]:
+    """Capítulos da mesma página impressos em ordem diferente da lista: vale o lugar de cada título."""
+    trocados = {}
+    for pagina in {c.pagina for c in lista} & set(por_numero):
+        juntos = [n for n, c in enumerate(lista) if c.pagina == pagina]
+        lugares = [_achar_titulo(por_numero[pagina].itens, lista[n].titulo) for n in juntos]
+        if None not in lugares and len(set(lugares)) == len(lugares) and lugares != sorted(lugares):
+            trocados |= dict(zip(juntos, lugares))
+    return trocados
+
+
+def _titulo_depois_da_abertura(cap: Capitulo, folhas: list[Folha]) -> set[int]:
+    """O capítulo que abre uma parte começa na página dela: tira dali o nome da parte e, adiante, o título."""
+    perto = [f for f in folhas if cap.pagina <= f.numero <= cap.pagina + 4]
+    abertura = perto[0].itens if perto and perto[0].numero == cap.pagina else []
+    achado = None if _achar_titulo(abertura, cap.titulo) else next(((f, a) for f in perto[1:] if (a := _achar_titulo(f.itens, cap.titulo))), None)
+    if not achado:
+        return set()
+    folha, (de, ate) = achado
+    nome = _achar_titulo(abertura, cap.parte)
+    return {id(i) for i in folha.itens[de:ate]} | ({id(i) for i in abertura[nome[0]:nome[1]]} if nome else set())
 
 
 def _chave(texto: str) -> str:

@@ -13,11 +13,10 @@ from . import capitulos
 from .capitulos import Capitulo, ListaInvalida
 from .dependencias import Dependencia, conferir
 from .descrever import Acao, Pedido, Resposta, percorrer
-from .livro import Cancelado, FaltaDependencia, LivroDiferente, Opcoes, Resumo, exigir, gerar_audios, pasta_do_livro, processar
+from .livro import VOZ, Cancelado, FaltaDependencia, LivroDiferente, Opcoes, Resumo, com_voz, exigir, gerar_audios, pasta_do_livro, processar
 from .ocr import FalhaNoOcr, LeituraRuim
-from .pdf import Documento, PdfRecusado
+from .pdf import Documento, PaginaDanificada, PdfRecusado
 
-VOZ = "pt_BR-faber-medium"
 PLURAL = {"código": "códigos", "equação": "equações", "figura": "figuras", "tabela": "tabelas", "página": "páginas ilegíveis"}
 
 
@@ -91,7 +90,10 @@ class Pessoa:
                 print(f"Antes: {'...' if len(pedido.antes) > 200 else ''}{pedido.antes[-200:]}")
             if pedido.legenda:
                 print(f"Legenda: {pedido.legenda}")
-            mostrar_imagem(pedido.imagem, self.temporaria / f"lacuna-{pedido.posicao}.png")
+            if pedido.imagem is None:
+                print("Esta página está danificada: não há imagem para mostrar.")
+            else:
+                mostrar_imagem(pedido.imagem, self.temporaria / f"lacuna-{pedido.posicao}.png")
         try:
             texto = input("\nDescrição, ou [Enter] pular  [n] não descrever  [e] editor  [q] sair\n> ").strip()
         except EOFError:
@@ -177,8 +179,8 @@ def _ritmo(texto: str) -> float:
 def _opcoes(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="tomofalante", description="Transforma o seu livro em PDF em um audiobook, no seu computador.")
     parser.add_argument("pdf", nargs="?", type=Path, help="o livro")
-    parser.add_argument("--voz", default=VOZ, help=f"voz do Piper (padrão: {VOZ})")
-    parser.add_argument("--ritmo", type=_ritmo, default=1.0, help="menor fala mais rápido: 0.8 é 25%% mais rápido (padrão: 1.0)")
+    parser.add_argument("--voz", help=f"voz do Piper (padrão: a última usada no livro, ou {VOZ})")
+    parser.add_argument("--ritmo", type=_ritmo, help="menor fala mais rápido: 0.8 é 25%% mais rápido (padrão: o último usado no livro, ou 1.0)")
     parser.add_argument("--saida", type=Path, default=Path("~/Músicas/TomoFalante"), help="onde criar a pasta do livro (padrão: ~/Músicas/TomoFalante)")
     parser.add_argument("--so-roteiro", action="store_true", help="escreve os roteiros e para antes do áudio")
     parser.add_argument("--descrever", action="store_true", help="mostra cada figura, equação, tabela ou código e pergunta o que a voz deve dizer")
@@ -205,8 +207,8 @@ def descrever(pdf: Path, opcoes: Opcoes, tela: Terminal) -> Resumo | None:
         return None
     if pasta.estado["audios"] and not opcoes.so_roteiro:
         if tela.confirmar(f"Refazer agora o áudio de {_quantos(len(mudou), 'capítulo que mudou', 'capítulos que mudaram')}?"):
-            exigir(conferir(opcoes.voz, com_ocr=False))
-            return gerar_audios(pasta, [Capitulo(**c) for c in pasta.estado["lista"]], pdf.stem, opcoes, tela)
+            exigir(conferir(com_voz(opcoes, pasta).voz, com_ocr=False))
+            return gerar_audios(pasta, [Capitulo(**c) for c in pasta.estado["lista"]], pdf.stem, opcoes, tela, mudou)
     print("Descrições gravadas. Para levar ao áudio, rode o comando sem --descrever.")
     return None
 
@@ -214,7 +216,7 @@ def descrever(pdf: Path, opcoes: Opcoes, tela: Terminal) -> Resumo | None:
 def main(argv: list[str] | None = None) -> int:
     pedido = _opcoes(argv)
     if pedido.dependencias:
-        return 0 if mostrar_dependencias(conferir(pedido.voz, com_ocr=True)) else 2
+        return 0 if mostrar_dependencias(conferir(pedido.voz or VOZ, com_ocr=True)) else 2
     if pedido.descrever and not sys.stdin.isatty():
         print("Para descrever, rode num terminal: preciso perguntar.", file=sys.stderr)
         return 2
@@ -238,7 +240,7 @@ def main(argv: list[str] | None = None) -> int:
         for d in erro.faltam:
             print(f"  {d.nome}: {d.como_instalar}", file=sys.stderr)
         return 2
-    except (PdfRecusado, LivroDiferente, Cancelado, ListaInvalida, FalhaNoOcr, OSError) as erro:
+    except (PdfRecusado, PaginaDanificada, LivroDiferente, Cancelado, ListaInvalida, FalhaNoOcr, OSError) as erro:
         print(f"\nParei: {erro}.", file=sys.stderr)
         return 2
     if resumo is None:

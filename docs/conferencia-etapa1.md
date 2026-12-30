@@ -34,7 +34,21 @@ No LPI, só 6 das 9 lacunas com legenda têm o lugar certo da figura. Nas outras
 - Numa foto borrada, o Tesseract pulava quase a página toda sem avisar. Agora isso vira lacuna.
 - Rótulos ruins de uma figura condenavam o texto bom da mesma página.
 
+## Achados da revisão final, corrigidos
+
+Um revisor sem contato com a construção leu tudo e reproduziu 12 defeitos. Cada um ganhou um teste em `tests/test_revisao.py`. Os mais sérios:
+
+- Descrição feita à mão sumia ao desmarcar o capítulo e marcar de novo.
+- A leitura de um livro escaneado valia para outra cópia com o mesmo nome.
+- Carimbo de texto da loja, como "Licenciado para Fulano", impedia o OCR.
+- Letra matemática, comum em equação do Word, derrubava o livro inteiro.
+
+Depois das correções, os roteiros dos quatro livros foram gerados de novo e comparados: ganharam duas figuras antes sem aviso e um rótulo solto.
+
 ## Limites que ficaram
+
+- `[FALTA ...]` escrito com erro de digitação não é falado nem conta como lacuna aberta.
+- Sumário com partes e capítulos chamados só de "1. Redes" vira um capítulo por parte. Dá para corrigir na lista.
 
 - Em página escaneada, código sem `$` ou `#` na frente é lido como texto.
 - Em página borrada, mas ainda legível, o Tesseract pode pular palavras sem avisar: perto de um quinto na pior página medida. O aviso só aparece quando ele pula quase a página toda.

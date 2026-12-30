@@ -120,7 +120,7 @@ A pasta criada é **(proposta)**:
     lacunas.json                    o que foi pulado e onde está
 ```
 
-Rodar o mesmo comando de novo só gera o que falta ou mudou. Quem corrige um roteiro à mão e roda de novo refaz apenas o áudio daquele capítulo. A ferramenta nunca sobrescreve um roteiro editado: se a lista de capítulos mudar e isso exigir reescrevê-lo, ela pergunta antes **(proposta)**.
+Rodar o mesmo comando de novo só gera o que falta ou mudou. Quem corrige um roteiro à mão e roda de novo refaz apenas o áudio daquele capítulo. A ferramenta nunca sobrescreve um roteiro editado: se a lista de capítulos mudar e isso exigir reescrevê-lo, ela pergunta antes e guarda uma cópia **(proposta)**. Edição de capítulo que não mudou continua valendo, mesmo que o número dele mude.
 
 ## Partes
 
@@ -139,7 +139,7 @@ Cuidado encontrado no LPI Linux Pro: cada página declara as 267 imagens do livr
 
 ### 2. Reconhecer texto (OCR)
 
-- Tesseract em português, no computador. O texto reconhecido fica guardado, então o OCR não se repete.
+- Tesseract em português, no computador. O texto reconhecido fica guardado para aquele PDF, então o OCR não se repete nem se mistura com o de outra cópia.
 - O Tesseract informa uma confiança por palavra. As páginas boas testadas ficaram entre 86 e 95.
 - Página com média abaixo de 70 é considerada ruim **(proposta)**. O valor foi conferido com páginas borradas de propósito.
 - Se a página ruim tem cinco ou mais linhas quase perfeitas, o problema é uma figura: o texto bom é aproveitado e o resto vira lacuna.
@@ -151,7 +151,7 @@ Cuidado encontrado no LPI Linux Pro: cada página declara as 267 imagens do livr
 
 Nesta ordem, até uma funcionar:
 
-1. O sumário embutido no PDF. O nível usado é aquele em que os títulos parecem capítulos. No livro de Criptografia, as "PARTES" estão acima dos capítulos. O nome da parte é falado no começo do primeiro capítulo dela **(proposta)**.
+1. O sumário embutido no PDF. O nível usado é aquele em que os títulos parecem capítulos. No livro de Criptografia, as "PARTES" estão acima dos capítulos. O nome da parte é falado no começo do primeiro capítulo dela, que também leva o texto de abertura da parte **(proposta)**.
 2. Títulos no texto, como "Capítulo 3". Só quando há menos de três deles valem também as linhas em letra bem maior.
 3. A pessoa escreve a lista à mão.
 

@@ -5,22 +5,27 @@ import re
 import unicodedata
 from collections import Counter
 from collections.abc import Iterable
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Protocol
 
 from . import capitulos, ocr
-from .capitulos import Capitulo
+from .capitulos import Capitulo, ListaInvalida
 from .dependencias import Dependencia, conferir
-from .exame import classificar, parece_portugues
+from .exame import achar_carimbos, classificar, parece_portugues
 from .lacunas import Lacuna, decorativas, ignorar_letra_fixa
 from .limpeza import tamanho_do_corpo, tirar_margens
 from .modelo import Caixa, Pagina, TipoPagina
-from .pdf import Documento
+from .pdf import Documento, PaginaDanificada
 from .roteiro import conferir_lacunas, dividir, montar, preparar, texto_falado
 from .voz import FalhaNaVoz, Faixa, gerar
 
+VOZ = "pt_BR-faber-medium"
+RITMO = 1.0
 PARA_OCR = (TipoPagina.ESCANEADA, TipoPagina.QUEBRADA)
+
+
+FORA = ""
 
 
 class LivroDiferente(Exception):
@@ -40,8 +45,8 @@ class FaltaDependencia(Exception):
 @dataclass(frozen=True)
 class Opcoes:
     saida: Path
-    voz: str
-    ritmo: float
+    voz: str | None  # None: a última usada neste livro, ou a padrão
+    ritmo: float | None
     so_roteiro: bool = False
     sim: bool = False
 
@@ -92,10 +97,13 @@ class Pasta:
         self._estado = self.roteiros / ".estado.json"
         self._lacunas = self.roteiros / "lacunas.json"
         # pdf: marca do arquivo; lista: os capítulos dos roteiros; roteiros: nome -> marca do texto gerado;
-        # audios: nome -> marca e segundos
-        self.estado: dict = {"pdf": None, "lista": None, "roteiros": {}, "audios": {}}
+        # bases: a mesma marca, sem as descrições; audios: nome -> marca e segundos; voz e ritmo: os últimos usados
+        self.estado: dict = {"pdf": None, "lista": None, "roteiros": {}, "bases": {}, "audios": {}, "voz": None, "ritmo": None}
         if self._estado.exists():
-            self.estado |= json.loads(self._estado.read_text(encoding="utf-8"))
+            try:
+                self.estado |= json.loads(self._estado.read_text(encoding="utf-8"))
+            except ValueError:
+                pass  # estragado: tudo o que está na pasta passa a contar como editado
 
     def salvar(self) -> None:
         escrever(self._estado, json.dumps(self.estado, ensure_ascii=False, indent=1))
@@ -105,17 +113,27 @@ class Pasta:
 
     def editado(self, nome: str) -> bool:
         arquivo = self.roteiro(nome)
-        return arquivo.exists() and _marca(arquivo.read_text(encoding="utf-8")) != self.estado["roteiros"].get(nome)
+        return arquivo.exists() and _marca(self.texto(nome)) != self.estado["roteiros"].get(nome)
+
+    def editados(self) -> list[str]:
+        nomes = sorted(a.stem for a in self.roteiros.glob("*.txt") if re.match(r"\d+ - ", a.name))
+        return [n for n in nomes if self.editado(n)]
+
+    def texto(self, nome: str) -> str:
+        return capitulos.ler_texto(self.roteiro(nome))
 
     def gravar_roteiro(self, nome: str, texto: str) -> None:
         escrever(self.roteiro(nome), texto)
         self.estado["roteiros"][nome] = _marca(texto)
 
     def lacunas(self) -> dict[str, list[Lacuna]]:
-        """As lacunas de cada capítulo, na ordem do livro."""
+        """As lacunas de cada capítulo, na ordem do livro. Em FORA, as já respondidas de quem saiu da lista."""
         if not self._lacunas.exists():
             return {}
-        dados = json.loads(self._lacunas.read_text(encoding="utf-8"))
+        try:
+            dados = json.loads(self._lacunas.read_text(encoding="utf-8"))
+        except ValueError as erro:
+            raise Cancelado(f"o arquivo {self._lacunas} está estragado; ele guarda as suas descrições, então não mexi nele") from erro
         return {nome: [Lacuna(**(d | {"caixa": Caixa(**d["caixa"])})) for d in lista] for nome, lista in dados.items()}
 
     def gravar_lacunas(self, lacunas: dict[str, list[Lacuna]]) -> None:
@@ -142,28 +160,34 @@ def nomear(lista: list[Capitulo]) -> list[tuple[str, Capitulo]]:
 
 def processar(pdf: Path, opcoes: Opcoes, tela: Tela) -> Resumo:
     with Documento(pdf) as doc:
+        pasta = pasta_do_livro(pdf, opcoes.saida)
+        opcoes = com_voz(opcoes, pasta)
         if not opcoes.so_roteiro:
             exigir(conferir(opcoes.voz, com_ocr=False))
-        pasta = pasta_do_livro(pdf, opcoes.saida)
         paginas = None
         if pasta.lista.exists():
-            lista = capitulos.ler(pasta.lista, doc.total)
+            try:
+                lista = capitulos.ler(pasta.lista, doc.total)
+            except ListaInvalida as erro:
+                raise ListaInvalida(f"{erro}; corrija o arquivo {pasta.lista}") from erro
         else:
             paginas = _analisar(doc, pasta, opcoes, tela)
             lista = capitulos.do_sumario(doc.sumario()) or capitulos.do_texto(paginas) or [Capitulo(1, pdf.stem)]
             if not any(c.incluir for c in lista):
                 lista = [Capitulo(1, pdf.stem)]
             capitulos.gravar(lista, pasta.lista)
+            lista = capitulos.ler(pasta.lista, doc.total)  # o título pode mudar um pouco para caber no arquivo
             pasta.salvar()
         lista = tela.capitulos(lista, pasta.lista, doc.total)
         if lista is None:
             raise Cancelado("nada foi gerado")
         if pasta.estado["lista"] != _lista_em_json(lista) or any(not pasta.roteiro(n).exists() for n, _ in nomear(lista)):
-            editados = [n for n in pasta.estado["roteiros"] if pasta.editado(n)]
-            if editados and not tela.confirmar("A lista mudou, e estes roteiros que você editou serão refeitos: "
-                                               + ", ".join(editados) + ". Continuar? Uma cópia fica guardada."):
+            novos = _montar(lista, paginas or _analisar(doc, pasta, opcoes, tela), pasta)
+            ficam, saem = _edicoes(pasta, novos)
+            if saem and not tela.confirmar("A lista mudou, e estes roteiros que você editou serão refeitos: "
+                                           + ", ".join(saem) + ". Continuar? Uma cópia fica guardada."):
                 raise Cancelado("os roteiros editados ficaram como estavam")
-            _escrever_roteiros(lista, paginas or _analisar(doc, pasta, opcoes, tela), pasta, editados)
+            _escrever_roteiros(lista, novos, pasta, ficam, saem)
         capitulos.gravar(lista, pasta.lista)
     return gerar_audios(pasta, lista, pdf.stem, opcoes, tela)
 
@@ -181,14 +205,20 @@ def _analisar(doc: Documento, pasta: Pasta, opcoes: Opcoes, tela: Tela) -> list[
     """Lê todas as páginas, com OCR onde precisa, e tira cabeçalhos e rodapés."""
     paginas = []
     for n in range(1, doc.total + 1):
-        pagina = doc.pagina(n)
-        pagina.tipo = classificar(pagina)
+        try:
+            pagina = doc.pagina(n)
+        except PaginaDanificada:
+            pagina = Pagina(n, 595, 842, tipo=TipoPagina.ILEGIVEL)
         paginas.append(pagina)
         tela.andamento("Lendo o PDF", n, doc.total)
+    carimbos = achar_carimbos(paginas)
+    for pagina in paginas:
+        if pagina.tipo is not TipoPagina.ILEGIVEL:
+            pagina.tipo = classificar(replace(pagina, linhas=[l for l in pagina.linhas if id(l) not in carimbos]))
     if fotos := [p for p in paginas if p.tipo in PARA_OCR]:
         exigir(conferir(opcoes.voz, com_ocr=True) if not opcoes.so_roteiro else
                 [d for d in conferir(opcoes.voz, com_ocr=True) if "tesseract" in d.nome])
-        ocr.reconhecer(doc, fotos, pasta.roteiros / ".ocr", lambda feito, total: tela.andamento("Reconhecendo texto", feito, total))
+        ocr.reconhecer(doc, fotos, pasta.roteiros / ".ocr" / pasta.estado["pdf"][:16], lambda feito, total: tela.andamento("Reconhecendo texto", feito, total))
         ocr.avaliar(fotos, total=doc.total)
     texto = "\n".join(l.texto for p in paginas for l in p.linhas)
     if len(texto.split()) >= 50 and not parece_portugues(texto):
@@ -200,30 +230,76 @@ def _analisar(doc: Documento, pasta: Pasta, opcoes: Opcoes, tela: Tela) -> list[
     return paginas
 
 
-def _escrever_roteiros(lista: list[Capitulo], paginas: list[Pagina], pasta: Pasta, editados: list[str]) -> None:
-    for nome in editados:
-        pasta.roteiro(nome).replace(pasta.roteiro(nome).with_suffix(".txt.antigo"))
+@dataclass
+class _Novo:
+    """O roteiro que a ferramenta faria hoje para um capítulo."""
+    texto: str
+    base: str  # marca do texto sem as descrições, para saber se o capítulo é o mesmo
+    lacunas: list[Lacuna]
+
+
+def _montar(lista: list[Capitulo], paginas: list[Pagina], pasta: Pasta) -> dict[str, _Novo]:
     antigas = {l.rotulo: l for lista_ in pasta.lacunas().values() for l in lista_}
     folhas = preparar(paginas, tamanho_do_corpo(paginas), decorativas(paginas))
     pedacos = [p for c, p in zip(lista, dividir(lista, folhas)) if c.incluir]
-    velhos, lacunas = set(pasta.estado["roteiros"]), {}
-    pasta.estado["roteiros"] = {}
+    novos = {}
     for (nome, cap), pedaco in zip(nomear(lista), pedacos):
-        texto, lacunas[nome] = montar(cap, pedaco, antigas)
-        pasta.gravar_roteiro(nome, texto)
-    for nome in velhos - set(lacunas):
+        base = _marca(montar(cap, pedaco, {})[0])
+        texto, lacunas = montar(cap, pedaco, antigas)
+        novos[nome] = _Novo(texto, base, lacunas)
+    return novos
+
+
+def _edicoes(pasta: Pasta, novos: dict[str, _Novo]) -> tuple[dict[str, str], list[str]]:
+    """Dos roteiros editados, os que continuam valendo (nome novo -> nome antigo) e os que serão refeitos."""
+    ficam, saem = {}, []
+    for nome in pasta.editados():
+        base = pasta.estado["bases"].get(nome)
+        novo = next((n for n, r in novos.items() if r.base == base and n not in ficam), None)
+        if novo:
+            ficam[novo] = nome
+        else:
+            saem.append(nome)
+    return ficam, saem
+
+
+def _escrever_roteiros(lista: list[Capitulo], novos: dict[str, _Novo], pasta: Pasta, ficam: dict[str, str], saem: list[str]) -> None:
+    for nome in saem:
+        copia, n = pasta.roteiro(nome).with_suffix(".txt.antigo"), 1
+        while copia.exists():
+            n += 1
+            copia = pasta.roteiro(nome).with_suffix(f".txt.antigo-{n}")
+        pasta.roteiro(nome).replace(copia)
+    velhos, marcas = set(pasta.estado["roteiros"]), dict(pasta.estado["roteiros"])
+    textos = {nome: pasta.texto(ficam[nome]) if nome in ficam else novo.texto for nome, novo in novos.items()}
+    esperando = {nome: pasta.roteiro(nome).with_suffix(".txt.novo") for nome in novos}
+    for nome, arquivo in esperando.items():  # primeiro grava todos: um pode ocupar o nome de outro
+        arquivo.write_text(textos[nome], encoding="utf-8")
+    for nome, arquivo in esperando.items():
+        arquivo.replace(pasta.roteiro(nome))
+    for nome in (velhos | set(ficam.values())) - set(novos):
         pasta.roteiro(nome).unlink(missing_ok=True)
-    pasta.gravar_lacunas(lacunas)
+    pasta.estado["roteiros"] = {nome: marcas.get(ficam[nome]) if nome in ficam else _marca(novo.texto) for nome, novo in novos.items()}
+    pasta.estado["bases"] = {nome: novo.base for nome, novo in novos.items()}
+    presentes = {l.rotulo for novo in novos.values() for l in novo.lacunas}
+    fora = {l.rotulo: l for lista_ in pasta.lacunas().values() for l in lista_ if (l.descricao or l.dispensada) and l.rotulo not in presentes}
+    pasta.gravar_lacunas({nome: novo.lacunas for nome, novo in novos.items()} | ({FORA: list(fora.values())} if fora else {}))
     pasta.estado["lista"] = _lista_em_json(lista)
     pasta.salvar()
 
 
-def gerar_audios(pasta: Pasta, lista: list[Capitulo], album: str, opcoes: Opcoes, tela: Tela) -> Resumo:
-    """Gera o áudio que falta ou mudou. Um capítulo que falha não impede os outros."""
+def com_voz(opcoes: Opcoes, pasta: Pasta) -> Opcoes:
+    """O que a pessoa pediu agora, ou o que o livro já usa, ou o padrão."""
+    return replace(opcoes, voz=opcoes.voz or pasta.estado["voz"] or VOZ, ritmo=opcoes.ritmo or pasta.estado["ritmo"] or RITMO)
+
+
+def gerar_audios(pasta: Pasta, lista: list[Capitulo], album: str, opcoes: Opcoes, tela: Tela, so: set[int] | None = None) -> Resumo:
+    """Gera o áudio que falta ou mudou, de todos ou `so` dos capítulos dados. Um que falha não impede os outros."""
+    opcoes = com_voz(opcoes, pasta)
     resumo, nomes, lacunas = Resumo(pasta.raiz), nomear(lista), pasta.lacunas()
     textos = {}
     for nome, _ in nomes:
-        roteiro = pasta.roteiro(nome).read_text(encoding="utf-8")
+        roteiro = pasta.texto(nome)
         conferir_lacunas(roteiro, lacunas.setdefault(nome, []))
         textos[nome] = texto_falado(roteiro, {l.rotulo: l for l in lacunas[nome]})
         abertas = [l for l in lacunas[nome] if not l.resolvida]
@@ -236,10 +312,16 @@ def gerar_audios(pasta: Pasta, lista: list[Capitulo], album: str, opcoes: Opcoes
     for nome in set(audios) - set(textos):  # só apaga o que a ferramenta criou
         (pasta.raiz / f"{nome}.mp3").unlink(missing_ok=True)
         del audios[nome]
+    pasta.estado |= {"voz": opcoes.voz, "ritmo": opcoes.ritmo}
     pasta.salvar()
+    prontos = []
     for n, (nome, cap) in enumerate(nomes, 1):
         tela.andamento("Gerando a voz", n - 1, len(nomes))
         destino = pasta.raiz / f"{nome}.mp3"
+        if so is not None and n not in so:
+            if nome in audios and destino.exists():
+                prontos.append(nome)
+            continue
         marca = _marca(textos[nome], opcoes.voz, opcoes.ritmo, album, len(nomes))
         if audios.get(nome, {}).get("marca") != marca or not destino.exists():
             try:
@@ -251,7 +333,10 @@ def gerar_audios(pasta: Pasta, lista: list[Capitulo], album: str, opcoes: Opcoes
             pasta.salvar()
         resumo.feitos.append(nome)
         resumo.segundos += audios[nome]["segundos"]
-        _playlist(pasta, album, resumo.feitos)
+        prontos.append(nome)
+        _playlist(pasta, album, prontos)
+    if prontos:
+        _playlist(pasta, album, prontos)
     tela.andamento("Gerando a voz", len(nomes), len(nomes))
     return resumo
 

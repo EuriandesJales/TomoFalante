@@ -1,7 +1,9 @@
 """Decide o que fazer com cada página: ler o texto dela, mandar para o OCR ou pular."""
 import re
 import unicodedata
+from collections import Counter
 
+from .limpeza import REPETE, molde
 from .modelo import Pagina, TipoPagina
 
 POUCO_TEXTO = 25          # letras
@@ -51,3 +53,10 @@ def classificar(pagina: Pagina) -> TipoPagina:
 def parece_portugues(texto: str) -> bool:
     palavras = re.findall(r"[^\W\d_]+", texto.lower())
     return bool(palavras) and sum(p in COMUNS for p in palavras) >= PORTUGUES * len(palavras)
+
+
+def achar_carimbos(paginas: list[Pagina]) -> set[int]:
+    """Linhas repetidas por cima da foto da página, como "Licenciado para Fulano": não são o texto do livro."""
+    cobertas = [p for p in paginas if sum(d.caixa.area for d in p.desenhos if d.imagem) >= FOTO * p.caixa.area]
+    vezes = Counter(m for p in cobertas for m in {molde(l) for l in p.linhas})
+    return {id(l) for p in cobertas for l in p.linhas if vezes[molde(l)] >= REPETE}
