@@ -2,6 +2,8 @@
 name = "tomofalante"
 version = "0.1.0"
 description = "Transforma o seu livro em PDF em um audiobook, no seu computador"
+license = "MIT"
+license-files = ["LICENSE"]
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = ["pypdfium2>=5,<6"]

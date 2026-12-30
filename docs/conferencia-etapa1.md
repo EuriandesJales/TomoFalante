@@ -25,6 +25,7 @@ No LPI, só 6 das 9 lacunas com legenda têm o lugar certo da figura. Nas outras
 - **Player:** no `mpv`, o botão de avançar foi do capítulo 1 ao 2 e ao 3 pela playlist.
 - **Descrever à mão:** uma figura e uma equação, sair, voltar e refazer só o capítulo que mudou.
 - **Recusa:** dez páginas do LPI borradas em quatro intensidades. O borrão mais forte é recusado.
+- **Ouvir:** o Euriandes ouviu um trecho de cada livro e aprovou a voz e os avisos.
 
 ## Defeitos achados e corrigidos aqui
 
@@ -56,7 +57,3 @@ Depois das correções, os roteiros dos quatro livros foram gerados de novo e co
 - O título vertical do eixo de alguns gráficos sai cortado no recorte.
 - Tabela que continua na página seguinte é anunciada de novo.
 - Em livro escaneado, ícones ao lado do texto viram letras soltas, inclusive no título do capítulo. Dá para corrigir na lista.
-
-## Falta
-
-- O Euriandes ouvir um trecho de cada livro.

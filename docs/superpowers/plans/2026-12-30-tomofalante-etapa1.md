@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-30-tomofalante-etapa1-design.md` (objetivos, decisões e métricas)
 
-**Situação:** construída em 2026-12-30. Falta o Euriandes ouvir os trechos (Tarefa 12, passo 3).
+**Situação:** construída em 2026-12-30. O Euriandes ouviu e aprovou os trechos.
 
 ## Global Constraints
 
@@ -563,7 +563,7 @@ def test_so_o_capitulo_alterado_ganha_audio_novo(livro_com_3_lacunas, gerar_fals
 
 - [x] **Step 1:** gerar só os roteiros dos quatro livros, um por vez: `uv run tomofalante --so-roteiro --sim <livro>`, com `--saida` numa pasta temporária.
 - [x] **Step 2:** para cada livro, comparar três páginas (começo, meio e fim) com a imagem da página. Anotar texto perdido, lixo, ordem errada e lacuna errada. Corrigir o que for defeito, com um teste antes.
-- [ ] **Step 3:** gerar o áudio de um capítulo de cada livro e medir o tempo. O Euriandes ouve um trecho de cada.
+- [x] **Step 3:** gerar o áudio de um capítulo de cada livro e medir o tempo. O Euriandes ouve um trecho de cada.
 - [x] **Step 4:** testar interrupção de verdade com Ctrl+C no meio de um capítulo e continuar.
 - [x] **Step 5:** testar a recusa com 10 páginas do LPI Linux Pro borradas de propósito. Ajustar `CORTE` se páginas ilegíveis passarem ou páginas boas forem recusadas.
 - [x] **Step 6:** medir todas as linhas da tabela "Métricas" do documento, inclusive um capítulo gerado sem rede (`unshare -rn`).

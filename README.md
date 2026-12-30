@@ -73,3 +73,7 @@ CHECKLIST.md       o que do plano já foi feito
 ```
 
 O que decidimos e as metas estão em `docs/superpowers/specs/`; o passo a passo da construção, em `docs/superpowers/plans/`.
+
+## Licença
+
+[MIT](LICENSE). Vale para a ferramenta, não para os livros nem para os áudios feitos com ela.
